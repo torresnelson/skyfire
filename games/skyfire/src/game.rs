@@ -326,8 +326,9 @@ const _: () = assert!(TALLY_STEPS + TALLY_HOLD < TALLY_SHOW);
 pub const CALLOUT_STEPS: u64 = 40;
 pub const CALLOUT_RISE: i32 = 10;
 pub const CALLOUT_SINK: i32 = 6;
-/// The top multiplier (x5) flashes white and red, this many steps each.
-pub const TOP_TIER_FLASH: u64 = 8;
+/// The top multiplier (x5) flashes white and red, this many steps each
+/// (2.5 flashes a second, under the 3 a second limit).
+pub const TOP_TIER_FLASH: u64 = 12;
 /// When the danger rises its meter flashes white this many steps, then
 /// red until `DANGER_FLASH` is over.
 pub const DANGER_WHITE: u32 = 4;
@@ -1713,6 +1714,7 @@ impl Game {
             }
             FieldEvent::ShipLost => {
                 self.show(SHIP_DOWN.to_string());
+                self.cap_flight_save();
                 if cleared {
                     self.show("LEG CLEAR");
                     self.cleared();
@@ -1924,7 +1926,15 @@ impl Game {
         if save.seeded {
             self.seed_aside(SeedCode::from_seed(save.seed));
         }
-        self.daily_run = false;
+        // Today's DAILY comes back as one, racing the day's best (its
+        // try was counted at launch); another day's flies as NORMAL.
+        self.daily_run = save.daily && save.seed == hangar::daily_seed(self.daily.day);
+        if self.daily_run {
+            self.best = self.daily.best;
+            self.old_best = self.best;
+            self.best_splits.clear();
+            self.rival.clear();
+        }
         self.start(Field::resume(&save), false);
         self.splits = splits;
     }
@@ -1991,6 +2001,20 @@ impl Game {
         }
         if let Some(save) = self.field.flight_save() {
             self.saved_run = Some((save, self.splits.clone()));
+            self.saving = true;
+        }
+    }
+
+    /// A ship lost in flight from a saved gate: the save keeps at most
+    /// one ship more than the run has (resuming it costs that one), so
+    /// quitting and resuming never gives lost ships back.
+    fn cap_flight_save(&mut self) {
+        let lives = self.field.lives.saturating_add(1);
+        if let Some((save, _)) = self.saved_run.as_mut()
+            && save.flight
+            && save.lives > lives
+        {
+            save.lives = lives;
             self.saving = true;
         }
     }
@@ -3127,12 +3151,15 @@ impl Game {
         self.award(FieldEvent::GameOver);
         self.keep_nearest();
         self.pass_best();
-        // The game over jingle, whatever came before it this step; a
-        // CADET clear has had its victory jingle.
+        // The run's last jingle, whatever came before it this step: the
+        // game over, or for a banked run (a win) the victory. A run that
+        // banks itself at its gate (CADET, DAILY) had it as it opened.
         self.jingles
             .retain(|&j| j != JINGLE_BEST && j != JINGLE_CLEAR);
-        if !self.field.cadet_clear() {
+        if self.field.banked.is_none() {
             self.jingles.push(JINGLE_OVER);
+        } else if self.field.bank_at != Some(self.field.zone()) {
+            self.jingles.push(JINGLE_VICTORY);
         }
         self.reach();
         // The run is over: its save goes, and the help grows or tapers

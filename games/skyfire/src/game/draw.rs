@@ -637,8 +637,9 @@ fn banner_item(text: &str) -> Option<Item> {
 /// 24 px) and away from the gold pods and enemies there.
 const SHIELD_GONE_Y: i32 = 296;
 /// A burning gauge turns scarlet for this many steps, then its tier's
-/// colour for as many.
-pub const GAUGE_BURN_STEPS: u64 = 4;
+/// colour for as many (2.5 flashes a second, under the 3 a second
+/// limit).
+pub const GAUGE_BURN_STEPS: u64 = 12;
 /// A chain gauge held in a CADET lull (`Field::gauge_holding`) is drawn
 /// in this calm, pale colour, steady, on the field's foot and in the
 /// CHAIN box: waiting up high keeps the chain.

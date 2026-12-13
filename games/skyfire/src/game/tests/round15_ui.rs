@@ -586,3 +586,26 @@ fn a_gate_that_banks_itself_offers_no_choice() {
         assert_eq!(game.field.gate.as_ref().unwrap().boon, None);
     }
 }
+
+/// Audio review 2026-12-13: a banked run is a win, so it ends on the
+/// victory jingle, not the game over dirge; a lost run keeps the dirge.
+#[test]
+fn a_banked_run_ends_on_the_victory_not_the_game_over() {
+    let mut game = at_gate(3);
+    game.take_jingles();
+    key(&mut game, Key::Fire);
+    game.steps += GATE_ARM_STEPS;
+    key(&mut game, Key::Left);
+    key(&mut game, Key::Fire);
+    assert!(game.field.banked.is_some());
+    let mut heard = game.take_jingles();
+    for _ in 0..OVER_JINGLE_STEPS {
+        if game.phase == Phase::Over {
+            break;
+        }
+        game.step(NOTHING);
+        heard.extend(game.take_jingles());
+    }
+    assert_eq!(game.phase, Phase::Over);
+    assert_eq!(heard, [JINGLE_VICTORY]);
+}

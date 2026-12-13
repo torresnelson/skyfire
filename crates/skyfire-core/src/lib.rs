@@ -3621,11 +3621,22 @@ impl Field {
         event = event.max(self.burn_tick(from));
         self.chase();
         let (dx, dy) = self.ship_motion(&held);
+        // Where the move ends, in the zone: the parts' float sum can land
+        // a hair past its edge, so the last part lands here exactly.
+        let moving = (dx, dy) != (0.0, 0.0);
+        let to = (
+            (self.ship.x + dx).clamp(SHIP_LEFT, SHIP_RIGHT),
+            (self.ship.y + dy).clamp(PLAYER_TOP, SHIP_BOTTOM),
+        );
         let part = 1.0 / SUBSTEPS as f32;
         let enemy_rate = |enemy: &Enemy| if enemy.kind.on_ground() { 1.0 } else { rate };
         for k in 1..=SUBSTEPS {
-            self.ship.x += dx * part;
-            self.ship.y += dy * part;
+            if k == SUBSTEPS && moving {
+                (self.ship.x, self.ship.y) = to;
+            } else {
+                self.ship.x += dx * part;
+                self.ship.y += dy * part;
+            }
             for shot in &mut self.shots {
                 shot.x += shot.vx * part;
                 shot.y += shot.vy * part;
@@ -5582,12 +5593,14 @@ impl Field {
 
     /// From `REVENGE_ZONE`, or a spite enemy on lap 1, a dying flier
     /// fires one aimed bullet, within the rules of [`REVENGE_ZONE`],
-    /// faster on later laps ([`REVENGE_SPEEDUP`]).
+    /// faster on later laps ([`REVENGE_SPEEDUP`]), and only while the
+    /// field has room under `BULLETS_READABLE`.
     fn revenge(&mut self, enemy: &Enemy) {
         let flying = self.bullets.iter().filter(|b| b.revenge).count();
         let from = (enemy.x, enemy.y);
         let silent = !self.avenging(enemy)
             || flying >= REVENGE_MAX
+            || self.bullets.len() >= BULLETS_READABLE
             || !self.may_fire(from)
             || distance(from, self.ship.pos()) < revenge_distance(self.zone());
         #[cfg(test)]
@@ -6353,6 +6366,11 @@ impl Field {
         self.spoil_no_hit(from);
         if self.ship.shield {
             self.drop_tier(from);
+        } else {
+            // Counted before the plating's pulse: a boss it downs was
+            // not downed with NO MISS.
+            self.sector_losses += 1;
+            self.ships_lost += 1;
         }
         if self.stats.plating {
             let reach = if self.has(Synergy::Backlash) {
@@ -6377,8 +6395,6 @@ impl Field {
         }
         self.lives = self.lives.saturating_sub(1);
         self.ease = EASE_STEPS;
-        self.sector_losses += 1;
-        self.ships_lost += 1;
         // CADET's ships keep their gun, as they come shielded (round
         // nine: lapsing clears 63 -> 93 of 200).
         if self.pace == Pace::Full {

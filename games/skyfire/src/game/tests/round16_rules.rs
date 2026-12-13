@@ -406,3 +406,74 @@ fn a_seeded_run_saves_and_resumes_as_seeded() {
     assert!(back.field.is_seeded());
     assert_eq!(back.best, 0, "a SEEDED run records nothing");
 }
+
+/// QA 2026-12-13: a DAILY run saved at its gate and resumed is still the
+/// day's run (its score goes to the day's record, not NORMAL's best);
+/// one saved on another day comes back as NORMAL.
+#[test]
+fn a_daily_run_resumed_from_its_gate_save_is_still_daily() {
+    let mut game = veteran(Game::new(true, 1, 0));
+    // As FLY TODAY starts it.
+    game.daily_run = true;
+    let mut field = game.new_field();
+    assert_eq!(field.bank_at, Some(skyfire_core::FIRST_LIGHT));
+    field.stage = skyfire_core::ZONE_LEGS;
+    field.node = Node::Boss;
+    field.leg = Leg::Salvage;
+    field.pedestals.clear();
+    for _ in 0..2_000 {
+        if field.leg == Leg::Gate {
+            break;
+        }
+        field.step(NOTHING);
+    }
+    assert_eq!(field.leg, Leg::Gate);
+    let save = field.gate_save().expect("gate 1 of a DAILY saves");
+    assert!(save.daily);
+    // The tab closes; the pilot comes back and taps RESUME.
+    let mut back = veteran(Game::new(true, 2, 0));
+    back.daily.best = 4_321;
+    back.read_run_save(Some(save.to_text()));
+    assert!(back.resume_offer().is_some());
+    back.resume_run();
+    assert_eq!(back.phase, Phase::Playing);
+    assert_eq!(back.field.bank_at, Some(skyfire_core::FIRST_LIGHT));
+    assert!(back.daily_run, "a resumed DAILY run is still DAILY");
+    assert_eq!(back.best, 4_321, "it races the day's best");
+    // Saved on another day: not today's DAILY any more.
+    let mut late = veteran(Game::new(true, 2, 0));
+    late.daily.day += 1;
+    late.read_run_save(Some(save.to_text()));
+    late.resume_run();
+    assert_eq!(late.phase, Phase::Playing);
+    assert!(!late.daily_run);
+}
+
+/// QA 2026-12-13: ships lost after a DIVE stay lost when the pilot
+/// quits and resumes the flight save (the resume still costs a ship).
+#[test]
+fn quitting_and_resuming_gives_no_lost_ships_back() {
+    let mut game = won();
+    game.field.lives = 3;
+    dive_on(&mut game);
+    assert!(game.saved_run.as_ref().is_some_and(|(s, _)| s.flight));
+    for _ in 0..2 {
+        game.field.ship.invulnerable = 0;
+        game.field.ship.shield = false;
+        game.field.ship.respawn = 0;
+        shoot_ship(&mut game);
+        for _ in 0..70 {
+            game.field.bullets.clear();
+            game.field.enemies.clear();
+            game.step(NOTHING);
+        }
+    }
+    assert_eq!(game.field.lives, 1);
+    let store: std::collections::HashMap<String, String> = game.saves().into_iter().collect();
+    let mut back = veteran(Game::new(false, 9, 0));
+    back.load(|k| store.get(k).cloned());
+    assert!(back.resume_offer().is_some());
+    back.resume_run();
+    assert_eq!(back.phase, Phase::Playing);
+    assert_eq!(back.field.lives, 1, "the lost ships stay lost");
+}

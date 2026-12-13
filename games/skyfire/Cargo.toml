@@ -1,6 +1,6 @@
 [package]
 name = "skyfire"
-description = "Skyfire: fly a fighter over scrolling space stations, shoot down enemy waves and the boss at the end of each sector."
+description = "Skyfire: fly a fighter over scrolling space stations, shoot down enemy waves and the boss at the end of each zone, and bank or dive at every gate."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

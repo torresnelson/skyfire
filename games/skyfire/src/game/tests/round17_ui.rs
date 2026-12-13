@@ -1620,3 +1620,15 @@ fn the_readme_gives_the_danger_range_the_hud_shows() {
     }
     assert!(!text.contains("DANGER meter (0 to 10)"), "the old range");
 }
+
+/// UI audit 2026-12-13: the HUD's flashes (the burning chain gauge, the
+/// x5 multiplier) stay at or under 3 a second: 12 changes in two seconds.
+#[test]
+fn the_hud_flashes_at_most_three_times_a_second() {
+    let changes = |on: &dyn Fn(u64) -> bool| (1..120).filter(|&s| on(s) != on(s - 1)).count();
+    let burn = |s: u64| (s / draw::GAUGE_BURN_STEPS).is_multiple_of(2);
+    assert!(changes(&burn) <= 12, "gauge {}", changes(&burn));
+    let top = |s: u64| draw::tier_color(5, s) == draw::tier_color(5, 0);
+    assert!(changes(&top) <= 12, "x5 {}", changes(&top));
+    assert!(changes(&top) >= 4, "x5 still flashes");
+}
