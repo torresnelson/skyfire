@@ -1808,12 +1808,14 @@ fn the_late_kinds_are_taught_alone_then_join_from_their_zones() {
                     }
                 }
                 match (zone, leg) {
+                    (1, 1) => assert_eq!(names[0], "opening vees"),
                     (stages::STACKER_ZONE, 1) => assert_eq!(names[0], "stackers"),
                     (stages::WALLER_ZONE, 1) => assert_eq!(names[0], "waller"),
                     _ => {}
                 }
-                if zone < stages::STACKER_ZONE {
-                    // Before the late kinds, plans are as they were.
+                if zone < stages::STACKER_ZONE && !stages::opening_leg(zone, leg) {
+                    // Before the late kinds, plans are as they were (bar
+                    // the run's opening).
                     let old = stages::plan_budget(d, &mut plan_rng(seed, stage), zone, budget);
                     assert_eq!(plan, old);
                 }

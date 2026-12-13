@@ -4156,6 +4156,11 @@ impl Field {
         let (zone, leg) = (self.zone(), self.zone_leg());
         let full = stages::budget(d);
         let budget = match self.pace {
+            // The run's first leg spends less: fewer darts to ram it.
+            // (CADET, which halves every leg, keeps its own.)
+            Pace::Full if stages::opening_leg(zone, leg) => {
+                full * stages::OPENING_BUDGET.0 / stages::OPENING_BUDGET.1
+            }
             Pace::Full => full,
             Pace::Cadet => {
                 let full = stages::plan_leg(d, &mut rng(), zone, leg, full);

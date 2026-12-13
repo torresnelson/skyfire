@@ -506,9 +506,33 @@ pub const LATE_BLOCKS: [(u32, Block); 6] = [
     ),
 ];
 
+/// The run's opening, leg A of zone 1: a small vee of darts (which
+/// never fire) to one side of the ship's start, then one to the other,
+/// before the free draw. The first seconds teach the verb, with nothing
+/// that shoots back.
+pub static OPENING: Block = block(
+    "opening vees",
+    240,
+    2,
+    0,
+    &[part(0, vee(60.0, 1)), part(150, vee(180.0, 1))],
+);
+/// The run's opening leg spends this share of its budget at NORMAL pace
+/// (7 tenths; CADET halves it already):
+/// over 100 bot seeds, ships lost there fall from about 1.1 to 0.8 for
+/// the greedy and aiming bots (its blocks spread over the same time).
+pub const OPENING_BUDGET: (u32, u32) = (7, 10);
+/// Whether leg `leg` of `zone` is the run's opening leg (zone 1, leg A).
+pub fn opening_leg(zone: u32, leg: u32) -> bool {
+    zone == 1 && leg == 1
+}
+
 /// The teach block that opens leg A (`leg` 1) of `zone`, if any: the
-/// late kind's first meeting, alone.
+/// run's [`OPENING`] in zone 1, else a late kind's first meeting, alone.
 pub fn teach_block(zone: u32, leg: u32) -> Option<&'static Block> {
+    if opening_leg(zone, leg) {
+        return Some(&OPENING);
+    }
     let teach = match zone {
         STACKER_ZONE => 0,
         WALLER_ZONE => 3,
@@ -637,8 +661,8 @@ pub fn plan_budget(d: u32, rng: &mut Rng, zone: u32, budget: u32) -> Vec<Placed>
 
 /// [`plan_budget`] for leg `leg` (1 to 4; 0 for none) of `zone`: from
 /// their zones the [`LATE_BLOCKS`] join the choices, and a late kind's
-/// teach block ([`teach_block`]) opens leg A of its zone. Zones before
-/// [`STACKER_ZONE`] plan exactly as before round sixteen.
+/// teach block ([`teach_block`]) opens leg A of its zone (the run's
+/// [`OPENING`] in zone 1).
 pub fn plan_leg(d: u32, rng: &mut Rng, zone: u32, leg: u32, budget: u32) -> Vec<Placed> {
     let lap = if zone >= LAP_BLOCKS_ZONE {
         &LAP_BLOCKS[..]

@@ -803,7 +803,10 @@ fn the_same_seed_makes_the_same_script() {
     let mut field = Field::new(5);
     field.start_stage(3);
     assert_eq!(unlettered(&field.script), script(5, 3));
-    assert_eq!(unlettered(&Field::new(5).script), script(5, 1));
+    let mut again = Field::new(5);
+    again.start_stage(3);
+    again.start_stage(1);
+    assert_eq!(again.script, Field::new(5).script);
 }
 
 #[test]
@@ -938,8 +941,9 @@ fn lap_one_scripts_are_unchanged_on_200_seeds() {
 /// [`lap_one_scripts_hash`] before round two's lap blocks (round eight:
 /// re-recorded for the `Pickup::Gun` name, gun letters left out; round
 /// fifteen for the zones' bases and leg D's short waves; round sixteen,
-/// phase 6, for leg D's 30 s of waves).
-const LAP_ONE_SCRIPTS: u64 = 4_998_682_816_724_212_921;
+/// phase 6, for leg D's 30 s of waves; 2026-12-13 for the run's
+/// opening, `stages::OPENING`, and its smaller budget).
+const LAP_ONE_SCRIPTS: u64 = 17_996_975_120_391_287_403;
 
 /// The hash of fights played by keys alone (no drag, no salvage), each
 /// set up by `setup` first: seeds 1 to 12, a random way held 15 steps,
@@ -1000,7 +1004,9 @@ fn fights_hash(setup: fn(&mut Field)) -> u64 {
 /// beacon may stand on leg C.
 /// Phase 5: re-recorded for the two new fields every enemy prints
 /// (`gap`, `regrouped`); zone 1's play is unchanged.
-const FULL_PACE_FIGHTS: u64 = 5_125_608_733_730_217_460;
+/// 2026-12-13: zone 1 leg A opens with `stages::OPENING` on
+/// `stages::OPENING_BUDGET` of its budget.
+const FULL_PACE_FIGHTS: u64 = 459_227_239_381_039_437;
 
 #[test]
 fn full_pace_is_unchanged() {
@@ -1343,12 +1349,18 @@ fn wave_count(seed: u64, pace: Pace) -> f32 {
 fn cadet_halves_the_enemies_on_screen() {
     // R7: half the waves over a wave clock a third longer, each enemy
     // on screen a third longer: 0.5 of full pace's crowd.
+    // Sector 1 is the run's opening leg, whose full pace spends only
+    // `stages::OPENING_BUDGET` of its budget: CADET halves the whole.
     let (mut full, mut cadet) = (0.0, 0.0);
     for seed in 1..=8 {
         full += wave_count(seed, Pace::Full);
         cadet += wave_count(seed, Pace::Cadet);
     }
-    assert!(cadet <= 0.55 * full, "{full} -> {cadet}");
+    let (share, of) = stages::OPENING_BUDGET;
+    assert!(
+        cadet * share as f32 <= 0.55 * full * of as f32,
+        "{full} -> {cadet}"
+    );
 }
 
 /// The enemies a scripted wave brings (before the danger's extras).
@@ -1390,7 +1402,17 @@ fn cadet_flies_half_the_waves() {
             full += f.iter().map(|c| wave_size(c.wave)).sum::<u32>();
             cadet += c.iter().map(|c| wave_size(c.wave)).sum::<u32>();
         }
-        assert!(cadet * 100 <= full * 55, "stage {stage}: {full} -> {cadet}");
+        // The opening leg's full pace spends `OPENING_BUDGET` of its
+        // budget: CADET halves the whole.
+        let (share, of) = if stages::opening_leg(1, stage) {
+            stages::OPENING_BUDGET
+        } else {
+            (1, 1)
+        };
+        assert!(
+            cadet * 100 * share <= full * 55 * of,
+            "stage {stage}: {full} -> {cadet}"
+        );
     }
 }
 
@@ -6916,12 +6938,24 @@ mod round9;
 
 #[test]
 fn greedy_bot_survives_the_first_sectors() {
-    // A decent player (the greedy bot, lapses and all) loses at most
-    // one ship in the first sector, whose first 30 s stay at danger 0.
-    for seed in 1..=5 {
-        let run = bots::bot_run_to(seed, bots::Bot::Greedy, 1);
-        let lost = run.sector_losses.first().copied().unwrap_or(0);
-        assert!(lost <= 1, "seed {seed} lost {lost}");
+    // A decent player (the greedy bot, lapses and all) mostly loses at
+    // most one ship in the first sector, whose first 30 s stay at
+    // danger 0. Over seeds 1 to 40: 34 such runs and 23 ships lost in
+    // all with the run's opening (2026-12-13), 25 and 46 before it.
+    let runs: Vec<bots::RunStats> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (1..=40)
+            .map(|seed| scope.spawn(move || bots::bot_run_to(seed, bots::Bot::Greedy, 1)))
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let lost: Vec<u32> = runs
+        .iter()
+        .map(|r| r.sector_losses.first().copied().unwrap_or(0))
+        .collect();
+    let few = lost.iter().filter(|&&l| l <= 1).count();
+    assert!(few >= 32, "{few} of 40 lost at most one: {lost:?}");
+    assert!(lost.iter().sum::<u32>() <= 30, "{lost:?}");
+    for run in &runs {
         assert_eq!(run.danger.first().map(|d| d.1), Some(0));
     }
 }
@@ -6975,8 +7009,9 @@ fn newcomer(bot: bots::Bot, lapse: f32, pace: Pace, cap: u32) -> Newcomer {
 #[test]
 fn cadet_gives_a_newcomer_more_time() {
     // The random bot (R1 to R3 of round five, T10 and T11 of round
-    // four). At full pace it loses its first ship at 855 steps (14 s),
-    // its run at 3 202 (53 s; 3 271 before the wardens' own hulls,
+    // four). At full pace it loses its first ship at 1 248 steps (21 s;
+    // 855 before the run's opening of 2026-12-13), its run at 3 670
+    // (61 s; 3 202 before the opening, 3 271 before the wardens' own hulls,
     // 3 442 before round sixteen's wardens, 3 355
     // before round eight's guns), and 19
     // of 20 runs end in sector 1. In
@@ -6984,7 +7019,7 @@ fn cadet_gives_a_newcomer_more_time() {
     // (66 s), 8 339 (139 s) and 2.
     let random = |pace| newcomer(bots::Bot::Random, bots::LAPSE, pace, 20_000);
     let full = random(Pace::Full);
-    assert_eq!((full.first, full.run), (855, 3_202), "full pace moved");
+    assert_eq!((full.first, full.run), (1_248, 3_670), "full pace moved");
     let cadet = random(Pace::Cadet);
     assert!(cadet.first >= 30 * 60, "first loss {cadet:?}");
     assert!(cadet.run >= 120 * 60, "run {cadet:?}");

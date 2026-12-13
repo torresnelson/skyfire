@@ -894,3 +894,60 @@ fn the_ship_never_ends_a_step_past_its_zone() {
         &misses[..misses.len().min(4)]
     );
 }
+
+/// Review 2026-12-13: the run's first leg (zone 1, leg A) opens on every
+/// seed with two small vees of darts, plain, to either side of the
+/// ship's start and nothing else in their span; at NORMAL pace it spends
+/// `OPENING_BUDGET` of its budget. No other leg opens so.
+#[test]
+fn the_run_opens_with_two_small_vees_and_a_lighter_leg() {
+    let (share, of) = stages::OPENING_BUDGET;
+    for pace in [Pace::Full, Pace::Cadet] {
+        for seed in 1..=100 {
+            let mut field = Field::new(seed);
+            field.set_pace(pace);
+            field.start_stage(1);
+            let script = &field.script;
+            let (a, b) = (script[0], script[1]);
+            for cue in [a, b] {
+                assert!(
+                    matches!(cue.wave, Wave::Vee { arm: 1, .. }),
+                    "{seed}: {cue:?}"
+                );
+                assert_eq!(cue.elite, None);
+                let Wave::Vee { x, .. } = cue.wave else {
+                    unreachable!()
+                };
+                assert!(
+                    (x - SHIP_START.0).abs() >= 20.0,
+                    "{seed}: over the start {x}"
+                );
+            }
+            assert_eq!(a.at, stages::FIRST_CUE);
+            let span = a.at + stages::OPENING.span;
+            assert!(script[2].at >= span, "{seed}: {:?}", script[2]);
+        }
+    }
+    for seed in 1..=100 {
+        let d = difficulty(1);
+        let plan = stages::plan_leg(
+            d,
+            &mut plan_rng(seed, 1),
+            1,
+            1,
+            stages::budget(d) * share / of,
+        );
+        let spent: u32 = plan.iter().map(|p| p.block.cost).sum();
+        assert!(spent * of <= stages::budget(d) * share, "{seed}: {spent}");
+    }
+    for (zone, leg) in [(1, 2), (2, 1), (3, 1)] {
+        let stage = zone_stage(zone, leg);
+        let d = difficulty(stage);
+        let plan = stages::plan_leg(d, &mut plan_rng(1, stage), zone, leg, stages::budget(d));
+        assert_ne!(
+            plan[0].block.name,
+            stages::OPENING.name,
+            "zone {zone} leg {leg}"
+        );
+    }
+}
