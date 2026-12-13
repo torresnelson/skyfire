@@ -798,3 +798,99 @@ fn a_run_save_of_version_one_is_dropped() {
     let old = text.replacen("v=2;", "v=1;", 1);
     assert_eq!(RunSave::parse(&old), None);
 }
+
+/// QA 2026-12-13: with REACTIVE PLATING (and PHASE SHUNT's reach), the
+/// pulse of the hit that loses the ship can down a weak boss; that boss
+/// was not downed with NO MISS.
+#[test]
+fn a_boss_downed_by_the_pulse_of_a_losing_hit_pays_no_no_miss() {
+    let mut field = Field::new(1);
+    field.take_item(Item::ReactivePlating);
+    field.take_item(Item::PhaseShunt);
+    field.start_boss();
+    for _ in 0..2_000 {
+        field.step(NOTHING);
+        if field.boss.is_some_and(|b| !b.entering()) {
+            break;
+        }
+    }
+    field.ship.shield = false;
+    field.ship.invulnerable = 0;
+    let boss = field.boss.expect("the boss is in");
+    field.boss.as_mut().unwrap().hp = 1;
+    field.ship.x = boss.x;
+    field.ship.y = PLAYER_TOP;
+    field.bullets.clear();
+    field.bullets.push(Bullet {
+        x: boss.x,
+        y: PLAYER_TOP,
+        vx: 0.0,
+        vy: 0.0,
+        ttl: None,
+        revenge: false,
+    });
+    let lives = field.lives;
+    field.step(NOTHING);
+    field.step(NOTHING);
+    let tally = field.tally.expect("the pulse downs the boss");
+    assert_eq!(field.lives, lives - 1);
+    assert_eq!(tally.no_miss, 0, "NO MISS paid on a lost ship: {tally:?}");
+}
+
+/// QA 2026-12-13: the ship never ends a step past its zone, even by a
+/// float's rounding (its move is clamped whole, then made in
+/// `SUBSTEPS` parts).
+#[test]
+fn the_ship_never_ends_a_step_past_its_zone() {
+    let mut misses = Vec::new();
+    for k in 0..2_000 {
+        let k = k as f32 * 0.0137;
+        for (held, start) in [
+            (
+                Held {
+                    right: true,
+                    ..NOTHING
+                },
+                (SHIP_RIGHT - k, 200.0),
+            ),
+            (
+                Held {
+                    left: true,
+                    ..NOTHING
+                },
+                (SHIP_LEFT + k, 200.0),
+            ),
+            (
+                Held {
+                    down: true,
+                    ..NOTHING
+                },
+                (120.0, SHIP_BOTTOM - k),
+            ),
+            (
+                Held {
+                    up: true,
+                    ..NOTHING
+                },
+                (120.0, PLAYER_TOP + k),
+            ),
+        ] {
+            let mut field = Field::new(1);
+            field.enemies.clear();
+            (field.ship.x, field.ship.y) = start;
+            for _ in 0..3 {
+                field.step(held);
+            }
+            let (x, y) = field.ship.pos();
+            if !((SHIP_LEFT..=SHIP_RIGHT).contains(&x) && (PLAYER_TOP..=SHIP_BOTTOM).contains(&y)) {
+                misses.push((start, (x, y)));
+            }
+        }
+    }
+    assert!(
+        misses.is_empty(),
+        "{} starts end past the zone, e.g. {:?}",
+        misses.len(),
+        &misses[..misses.len().min(4)]
+    );
+}

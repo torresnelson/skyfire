@@ -5521,6 +5521,33 @@ fn revenge_fire_starts_in_zone_three() {
     assert!(field.bullets.is_empty());
 }
 
+/// QA 2026-12-13: a revenge bullet never takes the field past
+/// `BULLETS_READABLE` (it stays silent, as in a bomb).
+#[test]
+fn revenge_fire_keeps_the_field_readable() {
+    let far = (SHIP_START.0, 60.0);
+    let mut field = empty();
+    field.set_zone(REVENGE_ZONE);
+    let still = Bullet {
+        x: 10.0,
+        y: 10.0,
+        vx: 0.0,
+        vy: 0.0,
+        ttl: None,
+        revenge: false,
+    };
+    field.bullets = vec![still; BULLETS_READABLE];
+    field.enemies.push(parked(Kind::Dart, far.0, far.1));
+    assert!(field.damage(0, u32::MAX, 0));
+    assert_eq!(field.bullets.len(), BULLETS_READABLE);
+    // With room, it fires.
+    field.bullets.pop();
+    field.enemies.push(parked(Kind::Dart, far.0, far.1));
+    assert!(field.damage(0, u32::MAX, 0));
+    assert_eq!(field.bullets.len(), BULLETS_READABLE);
+    assert!(field.bullets.last().is_some_and(|b| b.revenge));
+}
+
 /// The speed of the revenge bullet a dart at `at` fires on lap `lap`
 /// at the top danger, if it fires.
 fn revenge_speed(lap: u32, at: (f32, f32)) -> Option<f32> {

@@ -18,10 +18,30 @@ pub use crate::music::{DUCK_GAIN, Music, TEMPO_FADE_SECONDS, Track, Variant, mus
 /// The page's `AudioContext`, made on the first tap or key press.
 pub const WEB_AUDIO_CONTEXT: &str = "gameAudio";
 
+/// The most the peaks of one frame's sounds may add up to: full scale
+/// (0.95, a little headroom) less the music's peak (about 0.25). Sounds
+/// that start together and would pass it are played softer together
+/// ([`frame_gain`]); a sound alone is never touched.
+pub const EFFECTS_BUDGET: f32 = 0.70;
+
+/// The gain for one frame's sounds, from their peaks: 1 for one sound or
+/// for sounds within [`EFFECTS_BUDGET`], else what brings their summed
+/// peak down to it.
+pub fn frame_gain(peaks: &[f32]) -> f32 {
+    let sum: f32 = peaks.iter().sum();
+    if peaks.len() < 2 || sum <= EFFECTS_BUDGET {
+        1.0
+    } else {
+        EFFECTS_BUDGET / sum
+    }
+}
+
 /// A game's sounds and the ones to play this frame.
 #[derive(Resource, Debug, Default)]
 pub struct Audio {
     sounds: Vec<(&'static str, Vec<f32>)>,
+    /// Each sound's peak, for [`frame_gain`].
+    peaks: Vec<f32>,
     queue: Vec<usize>,
     /// Queued sounds are dropped instead of played.
     pub muted: bool,
@@ -30,8 +50,13 @@ pub struct Audio {
 impl Audio {
     /// Sounds by name, as mono samples at `sfx::SAMPLE_RATE`.
     pub fn new(sounds: Vec<(&'static str, Vec<f32>)>) -> Self {
+        let peaks = sounds
+            .iter()
+            .map(|(_, samples)| samples.iter().fold(0.0f32, |top, s| top.max(s.abs())))
+            .collect();
         Self {
             sounds,
+            peaks,
             ..default()
         }
     }
@@ -48,6 +73,12 @@ impl Audio {
         let queue = std::mem::take(&mut self.queue);
         if self.muted { Vec::new() } else { queue }
     }
+
+    /// The gain for these queued sounds, played together ([`frame_gain`]).
+    fn gain(&self, queue: &[usize]) -> f32 {
+        let peaks: Vec<f32> = queue.iter().map(|&i| self.peaks[i]).collect();
+        frame_gain(&peaks)
+    }
 }
 
 /// Plays queued sounds and the music; the game inserts its [`Audio`]
@@ -59,7 +90,7 @@ pub fn plugin(app: &mut App) {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
-    use bevy::audio::{AudioPlayer, AudioSource, PlaybackSettings};
+    use bevy::audio::{AudioPlayer, AudioSource, PlaybackSettings, Volume};
     use bevy::prelude::*;
 
     use super::Audio;
@@ -85,10 +116,11 @@ mod platform {
                 })
                 .collect();
         }
+        let gain = audio.gain(&queue);
         for index in queue {
             commands.spawn((
                 AudioPlayer(handles[index].clone()),
-                PlaybackSettings::DESPAWN,
+                PlaybackSettings::DESPAWN.with_volume(Volume::Linear(gain)),
             ));
         }
     }
@@ -132,10 +164,18 @@ mod platform {
             .collect()
     }
 
-    fn start(context: &AudioContext, buffer: &AudioBuffer) -> Result<(), JsValue> {
+    /// Play `buffer` now at `gain` (through a `GainNode` when under 1).
+    fn start(context: &AudioContext, buffer: &AudioBuffer, gain: f32) -> Result<(), JsValue> {
         let source = context.create_buffer_source()?;
         source.set_buffer(Some(buffer));
-        source.connect_with_audio_node(&context.destination())?;
+        if gain < 1.0 {
+            let node = context.create_gain()?;
+            node.gain().set_value(gain);
+            source.connect_with_audio_node(&node)?;
+            node.connect_with_audio_node(&context.destination())?;
+        } else {
+            source.connect_with_audio_node(&context.destination())?;
+        }
         source.start()
     }
 
@@ -160,9 +200,10 @@ mod platform {
                     Some((context, buffers))
                 });
             }
+            let gain = audio.gain(&queue);
             if let Some((context, buffers)) = state {
                 for index in queue {
-                    if let Err(error) = start(context, &buffers[index]) {
+                    if let Err(error) = start(context, &buffers[index], gain) {
                         warn!("could not play a sound: {error:?}");
                     }
                 }
@@ -187,6 +228,25 @@ mod tests {
         audio.play("buzz");
         assert_eq!(audio.take_queue(), [1, 0, 1]);
         assert!(audio.take_queue().is_empty(), "played once");
+    }
+
+    #[test]
+    fn sounds_together_share_the_budget_and_one_alone_is_untouched() {
+        // Alone, even a loud sound plays as made.
+        assert_eq!(frame_gain(&[0.9]), 1.0);
+        // Together within the budget: as made.
+        assert_eq!(frame_gain(&[0.3, 0.3]), 1.0);
+        // Three loud ones at once (as a bomb, a blast and an elite down):
+        // brought down to the budget together.
+        let gain = frame_gain(&[0.45, 0.34, 0.4]);
+        assert!(((0.45 + 0.34 + 0.4) * gain - EFFECTS_BUDGET).abs() < 1e-6);
+        // The queue's gain counts a sound queued twice twice.
+        let mut audio = audio();
+        audio.play("buzz");
+        audio.play("buzz");
+        let queue = audio.take_queue();
+        assert!((audio.gain(&queue) - EFFECTS_BUDGET).abs() < 1e-6);
+        assert_eq!(audio.gain(&[1]), 1.0);
     }
 
     #[test]
