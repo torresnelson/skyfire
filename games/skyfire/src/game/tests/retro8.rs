@@ -1,0 +1,478 @@
+//! The retro 8-bit look's registry tests (`plans/claude/skyfire-retro8.md`,
+//! phase 0 step 6), its preview sheets (step 7) and its plays-and-draws
+//! check. Every family's `ALL` is walked here, so a phase 1 family that
+//! adds an entry is checked without touching this file; its own rules
+//! go in its own `retro8_<family>.rs`.
+
+use super::*;
+use crate::game::draw::retro8::{self as look8, Look};
+use crate::palette::retro8 as pal8;
+use crate::sprites::retro8::{self as art8, Class, Entry};
+use sandbox_ui::Rgb;
+use sandbox_ui::pixel::cvd::{deutan, grey, mapped};
+use sandbox_ui::pixel::palette::MASTER;
+use sandbox_ui::pixel::registry::{self, Art};
+use sandbox_ui::pixel::sheet::{self, BACKING};
+use skyfire_core::{BossKind, Elite, Family, Item, Node, Pickup, Theme, Tint, Warden};
+
+/// Every registered entry with its family's name.
+fn entries() -> Vec<(&'static str, &'static Entry)> {
+    art8::families()
+        .into_iter()
+        .flat_map(|(family, all)| all.iter().map(move |e| (family, e)))
+        .collect()
+}
+
+/// `all` as the collection kit's art, each entry with its class's
+/// budget: what the `registry::check_*` checks take.
+pub(super) fn arts(all: &[Entry]) -> Vec<Art<'static>> {
+    all.iter()
+        .map(|e| Art::new(e.name, e.class.budget(), e.frames))
+        .collect()
+}
+
+/// Every family's entries as kit art.
+fn all_arts() -> Vec<Art<'static>> {
+    art8::families()
+        .into_iter()
+        .flat_map(|(_, all)| arts(all))
+        .collect()
+}
+
+/// `misses` from a kit check, asserted empty.
+fn none(misses: Vec<String>) {
+    assert!(misses.is_empty(), "{misses:#?}");
+}
+
+#[test]
+fn master_stays_small() {
+    // Decision 6 (b): the 43 master colours there are, no more.
+    assert_eq!(MASTER.len(), 43);
+}
+
+#[test]
+fn every_family_registers_its_art() {
+    for (family, all) in art8::families() {
+        // Screens has no sprites of its own until F7 draws them.
+        assert!(family == "screens" || !all.is_empty(), "{family}");
+    }
+    // Unique names and a frame each: `check_layers`, below.
+    for name in art8::drafts() {
+        assert!(art8::find(name).is_some(), "draft {name} is not registered");
+    }
+}
+
+#[test]
+fn every_layer_has_three_colours_and_clear() {
+    // Well formed, at most three letters a layer, names unique, a frame
+    // each.
+    none(registry::check_layers(&all_arts()));
+}
+
+#[test]
+fn every_actor_keeps_its_layer_budget() {
+    none(registry::check_budgets(&all_arts()));
+}
+
+/// Every sub-palette the retro8 look draws with: the registries' and
+/// the palette modules' functions over every case.
+fn palettes() -> Vec<(String, Rgb)> {
+    let mut all = Vec::new();
+    let mut add = |name: String, colors: &[Rgb]| {
+        for &c in colors {
+            all.push((name.clone(), c));
+        }
+    };
+    for (_, e) in entries() {
+        for frame in e.frames {
+            for layer in frame.iter() {
+                add(e.name.to_owned(), &layer.palette);
+            }
+        }
+    }
+    for family in [
+        None,
+        Some(Family::Fan),
+        Some(Family::Ray),
+        Some(Family::Hound),
+    ] {
+        add(format!("shot {family:?}"), &pal8::field::shot(family));
+    }
+    for p in [
+        pal8::field::FLAME_QUICK,
+        pal8::field::SHIELD,
+        pal8::field::BOLT,
+        pal8::field::RAY,
+    ] {
+        add("field".into(), &p);
+    }
+    add("guard".into(), &pal8::field::GUARD);
+    for kind in KINDS {
+        add(format!("{kind:?}"), &pal8::cast::enemy(kind));
+    }
+    for item in [
+        Pickup::Gun(Family::Fan),
+        Pickup::Gun(Family::Ray),
+        Pickup::Gun(Family::Hound),
+        Pickup::Shield,
+        Pickup::Bomb,
+        Pickup::Scrap,
+    ] {
+        add(format!("{item:?}"), &pal8::cast::pod(item));
+    }
+    for quality in 0..4 {
+        add("cradle".into(), &pal8::cast::cradle(quality));
+    }
+    for elite in [Elite::Armoured, Elite::Shielded, Elite::Gunner] {
+        add(format!("{elite:?}"), &pal8::cast::elite(elite));
+    }
+    add(
+        "cast".into(),
+        &[pal8::cast::ELITE_RIM, pal8::cast::PLATE_RIM],
+    );
+    add("marked".into(), &pal8::cast::MARKED);
+    add("letter".into(), &pal8::cast::LETTER);
+    for kind in BossKind::ALL {
+        for theme in [Theme::Outpost, Theme::Refinery, Theme::Fortress] {
+            for zone in 1..5 {
+                let armour = pal8::bosses::armour(kind, theme, zone);
+                add(format!("{kind:?} {theme:?}"), &armour);
+                for tint in [None, Some(Tint::Ember), Some(Tint::Quick), Some(Tint::Gilt)] {
+                    add("tint".into(), &pal8::bosses::tinted(armour, tint));
+                }
+            }
+        }
+    }
+    for p in [
+        pal8::bosses::PORT,
+        pal8::bosses::FIRE,
+        pal8::bosses::STRUCK,
+        pal8::bosses::BURNT,
+    ] {
+        add("bosses".into(), &p);
+    }
+    for p in [pal8::fx::BLAST_HOT, pal8::fx::BLAST_COOL, pal8::fx::SPARK] {
+        add("fx".into(), &p);
+    }
+    add("fx".into(), &pal8::fx::DEBRIS);
+    add("fx".into(), &pal8::fx::SMOKE);
+    add("fx".into(), &pal8::fx::BOMB_FLASH);
+    for theme in [Theme::Outpost, Theme::Refinery, Theme::Fortress] {
+        let tiles = pal8::scene::tiles(theme);
+        add(format!("tiles {theme:?}"), &tiles.hull);
+        add(format!("glow {theme:?}"), &tiles.glow);
+        add(format!("planet {theme:?}"), &pal8::scene::planet(theme));
+    }
+    for sky in pal8::scene::SKIES {
+        add("sky".into(), &sky.bands);
+        add("sky".into(), &[sky.core, sky.edge, sky.far]);
+        if let Some((haze, _)) = sky.haze {
+            add("haze".into(), &[haze]);
+        }
+    }
+    for item in Item::ALL {
+        add(format!("{item:?}"), &pal8::marks::icon(item));
+    }
+    for node in [
+        Node::Normal,
+        Node::Hard,
+        Node::Nest,
+        Node::Treasure,
+        Node::Shop,
+        Node::Derelict,
+        Node::Repair,
+        Node::Beacon,
+        Node::Boss,
+    ] {
+        add(format!("{node:?}"), &pal8::marks::node(node));
+    }
+    let logo = pal8::screens::LOGO;
+    add("logo".into(), &logo.rows);
+    add("logo".into(), &[logo.outline, logo.shadow]);
+    for p in [
+        pal8::screens::ITEM_BANNER,
+        pal8::screens::SIGN_LIT,
+        pal8::screens::SIGN_FOCUS,
+        pal8::screens::SIGN_SHUT,
+    ] {
+        add("screens".into(), &p);
+    }
+    add("panel".into(), &pal8::screens::PANEL);
+    all
+}
+
+#[test]
+fn every_palette_is_master() {
+    // Strictly the 43 (`is_master` would also take hi-bit ramp steps).
+    let palettes = palettes();
+    let named: Vec<(&str, Rgb)> = palettes.iter().map(|(n, c)| (n.as_str(), *c)).collect();
+    none(registry::check_colors(&named));
+}
+
+/// The hit box (art px) an entry stands for, where it has one.
+fn hit_box(name: &str) -> Option<(i32, i32)> {
+    let px = |(w, h): (f32, f32)| (w.round() as i32, h.round() as i32);
+    let kind = KINDS
+        .into_iter()
+        .find(|k| format!("{k:?}").to_uppercase() == name.trim_end_matches("_LEAD"));
+    if let Some(kind) = kind {
+        return Some(px(kind.size()));
+    }
+    let item = skyfire_core::ITEM_SIZE;
+    let boss = |kind: BossKind| px(kind.size());
+    Some(match name {
+        "SHIP" => px((skyfire_core::SHIP_W, skyfire_core::SHIP_H)),
+        "GUN_POD" | "ITEM_POD" => px((item, item)),
+        "CRADLE" => px((PEDESTAL_SIZE, PEDESTAL_SIZE)),
+        "SLAB" => boss(BossKind::Core),
+        "BARGE" => boss(BossKind::Carrier),
+        "SPIRE" => boss(BossKind::Lancer),
+        "SKIFF" => px(Warden::Skiff.size()),
+        "PICKET" => px(Warden::Picket.size()),
+        // A part's box on its socket (32 x 32 fine at the hi-bit scale).
+        "PART_TURRET" | "PART_IRIS" | "PART_VENT" | "PART_BAY" => (16, 16),
+        _ => return None,
+    })
+}
+
+#[test]
+fn sprites_match_their_hit_boxes() {
+    // Every sprite but the hulls is its hit box exactly (margin 0).
+    let arts: Vec<Art> = entries()
+        .into_iter()
+        .filter(|(_, e)| e.class != Class::Hull)
+        .flat_map(|(_, e)| arts(std::slice::from_ref(e)))
+        .collect();
+    none(registry::check_sizes(&arts, hit_box, 0));
+    let mut checked = 0;
+    for (_, e) in entries() {
+        let Some((w, h)) = hit_box(e.name) else {
+            continue;
+        };
+        checked += 1;
+        let size = e.size();
+        if e.class == Class::Hull {
+            // Whole tiles: the hit box rounded up to 8, its ink inside
+            // the hit box.
+            let up = |v: i32| (v + 7) / 8 * 8;
+            assert_eq!(size, (up(w), up(h)), "{}", e.name);
+            for layer in e.frames[0].iter() {
+                for (y, row) in layer.sprite.rows.iter().enumerate() {
+                    let inked = row.bytes().any(|b| b != b'.');
+                    let y = y as i32 + layer.at.1;
+                    assert!(!inked || y < h, "{} row {y} below its hit box", e.name);
+                }
+            }
+        }
+    }
+    // The ship, nine kinds and the lead, three pods, five hulls, four
+    // parts.
+    assert!(checked >= 22, "{checked}");
+}
+
+#[test]
+fn frames_are_one_size() {
+    none(registry::check_frames(&all_arts()));
+}
+
+#[test]
+fn bosses_are_tiles() {
+    let hulls: Vec<&Entry> = entries()
+        .into_iter()
+        .filter(|(_, e)| e.class == Class::Hull)
+        .map(|(_, e)| e)
+        .collect();
+    assert_eq!(hulls.len(), 5);
+    for e in hulls {
+        for (f, frame) in e.frames.iter().enumerate() {
+            let (w, h) = e.layers(f).size();
+            assert_eq!((w % 8, h % 8), (0, 0), "{} is {w} x {h}", e.name);
+            // At most two tile sub-palettes, and every 8 x 8 cell in one.
+            assert!(frame.len() <= 2, "{}", e.name);
+            for cy in 0..h / 8 {
+                for cx in 0..w / 8 {
+                    let inked = |layer: &sandbox_ui::pixel::SpriteLayer| {
+                        (0..8).any(|dy| {
+                            (0..8).any(|dx| {
+                                let (x, y) = (cx * 8 + dx - layer.at.0, cy * 8 + dy - layer.at.1);
+                                y >= 0
+                                    && x >= 0
+                                    && layer.sprite.rows.get(y as usize).is_some_and(|r| {
+                                        r.as_bytes().get(x as usize).is_some_and(|&b| b != b'.')
+                                    })
+                            })
+                        })
+                    };
+                    let palettes = frame.iter().filter(|l| inked(l)).count();
+                    assert!(palettes <= 1, "{} tile ({cx}, {cy}) mixes layers", e.name);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_twin_stands_for_its_own_art() {
+    // A hi-bit sprite finds one retro8 twin, of its own frame count.
+    for (_, e) in entries() {
+        for (i, rows) in e.twin.iter().enumerate() {
+            let (found, frame) = art8::twin(rows).expect(e.name);
+            assert_eq!((found.name, frame), (e.name, i), "{}", e.name);
+        }
+    }
+}
+
+/// Phase 2's gate (`plans/claude/skyfire-retro8.md`): no script draft
+/// is left; the phase 1 families redrew every one by hand.
+#[test]
+fn no_drafts_left() {
+    assert_eq!(art8::drafts(), Vec::<&str>::new());
+}
+
+/// Every screen of the screenshot set, drawn in the retro look: at
+/// render scale 1, opaque (no blends: decision 3, the plan's
+/// `retro8_draws_opaque`), with every hi-bit sprite it meets found as a
+/// retro8 twin.
+#[test]
+fn retro8_draws_every_screen() {
+    let screens = std::cell::Cell::new(0);
+    let log = draw::log::record(|| {
+        look8::forced(Look::Retro8, || {
+            screenshot_set(&|name, canvas| {
+                assert_eq!(canvas.scale(), 1, "{name}");
+                assert_eq!(canvas.fine_size(), canvas.size(), "{name}");
+                assert_eq!(canvas.blended(), 0, "{name} blends");
+                screens.set(screens.get() + 1);
+            });
+        });
+    });
+    assert!(screens.get() > 300, "{}", screens.get());
+    let mut missing = log.untwinned.clone();
+    missing.sort_unstable();
+    missing.dedup();
+    assert_eq!(
+        missing,
+        Vec::<String>::new(),
+        "hi-bit art with no retro8 twin"
+    );
+}
+
+#[test]
+fn the_look_is_draw_only_and_retro_by_default() {
+    // Phase 2 flipped the default; the browser (no environment) and the
+    // desktop draw the retro look unless SKYFIRE_LOOK=hibit.
+    let game = Game::new(false, 1, 0);
+    assert_eq!(game.look, Look::Retro8);
+    assert_eq!(Look::default(), Look::Retro8);
+    assert_eq!(Look::HiBit.render_scale(), RENDER_SCALE);
+    assert_eq!(Look::Retro8.render_scale(), 1);
+    let layout = portrait();
+    let retro = playing();
+    let mut canvas = Canvas::new(layout.size.0, layout.size.1);
+    retro.draw(&mut canvas, &layout);
+    assert_eq!(canvas.scale(), 1);
+    // The same canvas switches to the hi-bit look and back: the web and
+    // desktop displays take a new fine size like a turned phone.
+    let mut hibit = playing();
+    hibit.look = Look::HiBit;
+    hibit.draw(&mut canvas, &layout);
+    assert_eq!(canvas.scale(), RENDER_SCALE);
+    retro.draw(&mut canvas, &layout);
+    assert_eq!(canvas.scale(), 1);
+    // Drawing changes nothing the rules see.
+    let (mut a, mut b) = (playing(), playing());
+    a.look = Look::HiBit;
+    for _ in 0..120 {
+        let mut c = Canvas::new(layout.size.0, layout.size.1);
+        a.draw(&mut c, &layout);
+        b.draw(&mut c, &layout);
+        a.step(NOTHING);
+        b.step(NOTHING);
+    }
+    assert_eq!(a.field.score, b.field.score);
+    assert_eq!(a.field.ship.pos(), b.field.ship.pos());
+}
+
+/// The preview sheets (phase 0 step 7), written only when
+/// `SKYFIRE_SHOTS` names a folder: per family, every sprite at 1x and
+/// 4x and on every sky band and deck tone, plus the sheet in greyscale
+/// and under deuteranopia (`skyfire-retro8-sheet-<family>[-grey|-deutan]`).
+/// The tones Skyfire's art stands on, for its sheets: every sky band
+/// and every station's deck tones.
+fn grounds() -> Vec<Rgb> {
+    let mut g: Vec<Rgb> = pal8::scene::SKIES.iter().flat_map(|s| s.bands).collect();
+    for theme in [Theme::Outpost, Theme::Refinery, Theme::Fortress] {
+        g.extend(pal8::scene::tiles(theme).hull);
+    }
+    g.dedup();
+    g
+}
+
+/// A sheet of one family (`retro8_sheets`): the kit's sheet of its
+/// entries on Skyfire's [`grounds`].
+fn family_sheet(all: &[Entry]) -> Canvas {
+    sheet::sheet(&arts(all), &grounds())
+}
+
+#[test]
+fn retro8_sheets() {
+    let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire") else {
+        return;
+    };
+    for (family, all) in art8::families() {
+        if all.is_empty() {
+            continue;
+        }
+        let canvas = family_sheet(all);
+        shots.save(&format!("retro8-sheet-{family}"), &canvas);
+        shots.save(
+            &format!("retro8-sheet-{family}-grey"),
+            &mapped(&canvas, grey),
+        );
+        shots.save(
+            &format!("retro8-sheet-{family}-deutan"),
+            &mapped(&canvas, deutan),
+        );
+    }
+}
+
+#[test]
+fn the_sheets_draw_every_family() {
+    for (family, all) in art8::families() {
+        if all.is_empty() {
+            continue;
+        }
+        let canvas = family_sheet(all);
+        let (w, h) = canvas.size();
+        let lit = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .filter(|&(x, y)| canvas.get(x, y) != Some(BACKING))
+            .count();
+        assert!(lit > 0, "{family}");
+        assert_eq!(grey((10, 200, 30)), grey(grey((10, 200, 30))));
+        assert_eq!(deutan((0, 0, 0)), (0, 0, 0));
+    }
+}
+
+#[test]
+fn the_kinds_and_the_pods_find_their_entries() {
+    for kind in KINDS {
+        let e = art8::cast::enemy(kind);
+        assert_eq!(e.name, format!("{kind:?}").to_uppercase());
+    }
+    for kind in BossKind::ALL {
+        let (hull, ports, holes) = art8::bosses::hull(kind);
+        assert_eq!(hull.class, Class::Hull);
+        assert!(!ports.is_empty() && holes.len() >= 3);
+        assert_eq!(art8::bosses::mk2(kind).0.frames.len(), 2);
+    }
+    for warden in [Warden::Skiff, Warden::Picket] {
+        assert_eq!(art8::bosses::warden(warden).class, Class::Hull);
+    }
+}
+
+/// Every entry of `all` draws inside its own box, and something in it
+/// (each family's own test file starts from this).
+pub(super) fn family_draws(all: &[Entry]) {
+    none(registry::check_draws_inside(&arts(all)));
+}

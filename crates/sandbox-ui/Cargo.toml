@@ -1,0 +1,55 @@
+[package]
+name = "sandbox-ui"
+description = "Shared bevy layer for Skyfire: canvas, display, input, audio, storage and the pixel-art toolkit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy.workspace = true
+pixelfont.workspace = true
+sfx.workspace = true
+touch.workspace = true
+
+# The desktop draws with bevy's renderer (`display::gpu`). Only the pieces the
+# games use: sprites, a 2D camera and WAV sound. The `2d` preset would also
+# build text, UI, gizmos, scenes, picking, gamepads, PNG and Vorbis.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { workspace = true, features = [
+    "bevy_sprite_render",
+    "bevy_audio",
+    "wav",
+    "multi_threaded",
+    "x11",
+    "wayland",
+] }
+
+# The browser draws with the page canvas's 2D context (`web_display`), so it
+# needs no renderer. `GainNode` and `AudioParam` set the music's stem levels,
+# ducking and fades (`music`); the rest play sounds and draw.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, features = ["web"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioContext",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "AudioScheduledSourceNode",
+    "BaseAudioContext",
+    "CanvasRenderingContext2d",
+    "Document",
+    "Element",
+    "GainNode",
+    "HtmlCanvasElement",
+    "ImageData",
+    "Storage",
+    "Window",
+] }
+
+[lints]
+workspace = true

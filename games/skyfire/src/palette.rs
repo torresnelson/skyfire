@@ -1,0 +1,242 @@
+//! Skyfire's colours, all from the shared master palette
+//! (`sandbox_ui::pixel::palette`): sprites take three of them each
+//! ([`Palette`]: dark, mid, light, plus clear), and each kind of station
+//! has a tile palette of two such sub-palettes ([`Tiles`]). Everything is
+//! lit from the top left.
+
+use sandbox_ui::Rgb;
+use sandbox_ui::pixel::palette::*;
+use sandbox_ui::pixel::{Dither, Logo, ramp};
+use skyfire_core::{Elite, Family, Node, Theme};
+
+pub use sandbox_ui::pixel::Palette;
+
+/// The thin dark outline round every threat, pickup and the ship, so
+/// they read over any station plate: no hull tone sits where both a
+/// sprite's body and this line fall under 3:1 against it.
+pub const KEYLINE: Rgb = BLACK;
+
+/// The fighter's body against the decks and skies, for the tests: the
+/// hi-bit hull's dark, body and lit STEEL steps.
+#[cfg(test)]
+pub const SHIP: Palette = [ramp::STEEL[2], ramp::STEEL[4], ramp::WHITE];
+/// An enemy pellet: a ROSE rim and body round a white core (rim, body,
+/// core of its ramp art, `sprites::hibit_field::PELLET`). Pink, which
+/// no other sprite wears (rule B4); shape, core, keyline and blink carry
+/// it where colour cannot (B5).
+#[cfg(test)]
+pub const PELLET: Palette = [
+    sandbox_ui::pixel::ramp::ROSE[3],
+    sandbox_ui::pixel::ramp::ROSE[5],
+    sandbox_ui::pixel::ramp::WHITE,
+];
+/// The ship's shots: twin bolts, gold edges round a white core. The
+/// FAN's, and every shot no gun family fired (wing pods, drones,
+/// shards).
+pub const BOLT: Palette = [SAND, GOLD, WHITE];
+/// The RAY's long bolts: a blue tail, a sky body, a white tip (the
+/// lance's beam colours: cool reads "passes through").
+pub const RAY: Palette = [BLUE, SKY, WHITE];
+/// The HOUND's darts: neutral silver, so the three guns read gold, blue
+/// and grey, apart under colour blindness and from the green sweepers.
+pub const HOUND: Palette = [GREY, SILVER, WHITE];
+/// A plated hit's sparks: white, then STEEL's light steps as they fade.
+pub const SPARK: Palette = [
+    sandbox_ui::pixel::ramp::STEEL[4],
+    sandbox_ui::pixel::ramp::STEEL[6],
+    sandbox_ui::pixel::ramp::WHITE,
+];
+
+/// A gun's name in text (the swap callout, the pause box): its shots'
+/// mid colour, light enough to read on black (the RAY pod's blue is
+/// not).
+pub fn gun_text(family: Family) -> Rgb {
+    shot(Some(family))[1]
+}
+
+/// The colours of a shot fired by `family` (`None`: not the gun's).
+pub fn shot(family: Option<Family>) -> Palette {
+    match family {
+        Some(Family::Ray) => RAY,
+        Some(Family::Hound) => HOUND,
+        Some(Family::Fan) | None => BOLT,
+    }
+}
+
+pub const PULSE: Palette = [BLUE, SKY, ICE];
+/// The lance's icon and its beam.
+pub const LANCE: Palette = [NAVY, SKY, WHITE];
+
+/// A route card's icon's inks by its node: fights warm, docks cool or
+/// gold (`scene_ramps`).
+pub fn node(node: Node) -> sandbox_ui::pixel::Inks {
+    match node {
+        Node::Normal => scene_ramps::NODE_PATROL,
+        Node::Hard => scene_ramps::NODE_HARD,
+        Node::Nest => scene_ramps::NODE_NEST,
+        Node::Treasure => scene_ramps::NODE_TREASURE,
+        Node::Shop => scene_ramps::NODE_SHOP,
+        Node::Derelict => scene_ramps::NODE_DERELICT,
+        Node::Repair => scene_ramps::NODE_REPAIR,
+        Node::Beacon => scene_ramps::NODE_BEACON,
+        Node::Boss => scene_ramps::NODE_FINAL,
+    }
+}
+
+/// An item pod by its item's quality (1 to 3): grey hull, its lights
+/// blue, gold or red.
+pub fn pod(quality: u8) -> Palette {
+    let light = match quality {
+        0 | 1 => SKY,
+        2 => GOLD,
+        _ => SALMON,
+    };
+    [SLATE, GREY, light]
+}
+
+/// A station's deck: the five steps of its deck ramp the tiles draw
+/// (seam, shade, plate, lit plate, lip: `hull`), the light its windows
+/// and beacons show (`glow`: square, at most 2 x 2 field px and steady,
+/// rule B7), and the inks the tiles draw with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tiles {
+    pub hull: [Rgb; scene_ramps::DECK_STEPS],
+    pub glow: [Rgb; 1],
+    pub inks: sandbox_ui::pixel::Inks,
+}
+
+/// The deck of each kind of station: scenery far below, every step
+/// under the backdrop's ceiling (DECK step 4). The hi-bit cast's bright
+/// ramp bodies stand 3:1 off its darker steps, its keyline off the
+/// lighter ones (`the_cast_stands_out_on_every_deck_and_sky`).
+pub fn tiles(theme: Theme) -> Tiles {
+    let inks = match theme {
+        // Gunmetal plates, cyan windows.
+        Theme::Outpost => scene_ramps::OUTPOST_INKS,
+        // Bronze plates, amber lights.
+        Theme::Refinery => scene_ramps::REFINERY_INKS,
+        // Violet armour, cold silver lights.
+        Theme::Fortress => scene_ramps::FORTRESS_INKS,
+    };
+    let deck = inks[0];
+    Tiles {
+        hull: [deck[0], deck[1], deck[2], deck[3], deck[4]],
+        glow: [inks[1][scene_ramps::LIGHT_STEP]],
+        inks,
+    }
+}
+
+/// An elite's pip and its inks by kind (`hibit_scene::PIP_*`): an
+/// armour plate in chrome, a ward's hollow diamond in glass, a
+/// gunner's star in crimson.
+pub fn elite(elite: Elite) -> (&'static [&'static str], sandbox_ui::pixel::Inks) {
+    use crate::sprites::hibit_scene::{PIP_ARMOURED, PIP_GUNNER, PIP_SHIELDED};
+    match elite {
+        Elite::Armoured => (&PIP_ARMOURED, scene_ramps::PIP_ARMOURED),
+        Elite::Shielded => (&PIP_SHIELDED, scene_ramps::PIP_SHIELDED),
+        Elite::Gunner => (&PIP_GUNNER, scene_ramps::PIP_GUNNER),
+    }
+}
+
+/// A distant planet's colours (dark, mid, lit) over each station: dim
+/// ramp steps under the backdrop's ceiling (DECK step 4), so nothing
+/// far away outshines what flies.
+pub fn planet(theme: Theme) -> Palette {
+    use sandbox_ui::pixel::ramp::{BRONZE as BRONZE_RAMP, MIST, NEBULA};
+    match theme {
+        Theme::Outpost => [NEBULA[1], NEBULA[3], NEBULA[5]],
+        Theme::Refinery => [BRONZE_RAMP[0], BRONZE_RAMP[1], BRONZE_RAMP[2]],
+        Theme::Fortress => [MIST[1], MIST[2], MIST[3]],
+    }
+}
+
+/// The SKYFIRE logo (hi-bit, spec section 7): chunky letters graded
+/// through the gold ramp's steps 7 to 3 from the top, a dark gold
+/// keyline and a black drop shadow; `game::draw` sweeps a sheen over it.
+pub const LOGO: Logo = Logo {
+    rows: [
+        ramp::GOLD[7],
+        ramp::GOLD[6],
+        ramp::GOLD[6],
+        ramp::GOLD[5],
+        ramp::GOLD[4],
+        ramp::GOLD[4],
+        ramp::GOLD[3],
+    ],
+    outline: ramp::GOLD[0],
+    shadow: BLACK,
+};
+
+/// The sky's mood, which warms with the live danger: its line colours
+/// top to bottom (the whole field's gradient, `scene_ramps`), the
+/// nebula's core and edge, the far stars, and a dithered haze on the
+/// field's sides.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sky {
+    pub rows: [Rgb; 5],
+    pub core: Rgb,
+    pub edge: Rgb,
+    pub far: Rgb,
+    pub haze: Option<(Rgb, Dither)>,
+}
+
+/// Calm (danger 0 to 2), tense (3 to 5), hot (6 to 8) and fury (9 and
+/// 10): deep blue, violet, wine, ember.
+pub const SKIES: [Sky; 4] = [
+    Sky {
+        rows: scene_ramps::SKY_CALM,
+        core: MIDNIGHT,
+        edge: DUSK,
+        far: STAR_FAR,
+        haze: None,
+    },
+    Sky {
+        rows: scene_ramps::SKY_TENSE,
+        core: DEEP_VIOLET,
+        edge: DUSK,
+        far: STAR_FAR,
+        haze: Some((DUSK, Dither::Quarter)),
+    },
+    Sky {
+        rows: scene_ramps::SKY_HOT,
+        core: WINE,
+        edge: DEEP_VIOLET,
+        far: DIM,
+        haze: Some((DEEP_VIOLET, Dither::Quarter)),
+    },
+    Sky {
+        rows: scene_ramps::SKY_FURY,
+        core: EMBER,
+        edge: WINE,
+        far: DIM,
+        haze: Some((WINE, Dither::Half)),
+    },
+];
+
+/// The sky's mood (an index into [`SKIES`]) at danger `d`.
+pub fn mood(d: u32) -> usize {
+    match d {
+        0..=2 => 0,
+        3..=5 => 1,
+        6..=8 => 2,
+        _ => 3,
+    }
+}
+
+// The hangar (`game::draw::hangar`).
+
+/// A heat's beacon over the launch door, lit (lamp, glint) or not.
+pub const BEACON_ON: [Rgb; 2] = [SCARLET, SALMON];
+pub const BEACON_OFF: [Rgb; 2] = [NIGHT, DIM];
+// (The signs, bay icons, medals and win marks are hi-bit:
+// `scene_ramps`.)
+
+pub mod boss_ramps;
+pub mod cast_ramps;
+pub mod field_ramps;
+pub mod mark_ramps;
+pub mod retro8;
+pub mod scene_ramps;
+
+#[cfg(test)]
+mod tests;
