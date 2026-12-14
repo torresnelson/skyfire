@@ -21,6 +21,13 @@ fn empty() -> Field {
     field
 }
 
+/// [`empty`] on the first run leg where the `QUICK_LINE`'s rules hold.
+fn quick_empty() -> Field {
+    let mut field = empty();
+    field.stage = QUICK_FROM_STAGE;
+    field
+}
+
 fn run(field: &mut Field, held: Held, steps: u32) -> Vec<Event> {
     (0..steps).map(|_| field.step(held)).collect()
 }
@@ -1005,8 +1012,10 @@ fn fights_hash(setup: fn(&mut Field)) -> u64 {
 /// Phase 5: re-recorded for the two new fields every enemy prints
 /// (`gap`, `regrouped`); zone 1's play is unchanged.
 /// 2026-12-13: zone 1 leg A opens with `stages::OPENING` on
-/// `stages::OPENING_BUDGET` of its budget.
-const FULL_PACE_FIGHTS: u64 = 459_227_239_381_039_437;
+/// `stages::OPENING_BUDGET` of its budget; and the `QUICK_LINE`'s rules
+/// hold from run leg `QUICK_FROM_STAGE` (no QUICK kill, no low drain on
+/// leg 1).
+const FULL_PACE_FIGHTS: u64 = 4_761_925_046_094_156_506;
 
 #[test]
 fn full_pace_is_unchanged() {
@@ -4791,6 +4800,8 @@ fn kills_within_the_gauge_build_a_chain_and_multiply() {
 /// drains one a step), a chain of `links` with a full gauge.
 fn chained(links: u32) -> Field {
     let mut field = Field::new(4);
+    // Where the `QUICK_LINE`'s rules hold.
+    field.stage = QUICK_FROM_STAGE;
     field.script.clear();
     field.ship.invulnerable = u32::MAX;
     field.ship.y = QUICK_LINE;
@@ -5203,7 +5214,7 @@ fn minion_kills_never_refill_the_gauge() {
 
 #[test]
 fn a_kill_younger_than_quick_age_scores_triple() {
-    let mut field = empty();
+    let mut field = quick_empty();
     field.ship.y = QUICK_LINE;
     let mut young = parked(Kind::Gunship, 60.0, 40.0);
     young.age = QUICK_AGE - 1;
@@ -5264,13 +5275,13 @@ fn a_quick_kill_needs_the_ship_above_the_quick_line() {
         (QUICK_LINE + 1.0, false),
         (SHIP_BOTTOM, false),
     ] {
-        let mut field = empty();
+        let mut field = quick_empty();
         field.ship.y = y;
         field.enemies.push(parked(Kind::Gunship, 60.0, 40.0));
         assert_eq!(quick_kill(&mut field, 0), quick, "ship at {y}");
     }
     // Not while the next ship waits to come in.
-    let mut field = empty();
+    let mut field = quick_empty();
     field.ship.y = QUICK_LINE;
     field.ship.respawn = 10;
     field.enemies.push(parked(Kind::Gunship, 60.0, 40.0));
@@ -5293,7 +5304,7 @@ fn followers_in_a_column_are_never_quick_the_leader_can_be() {
             count: 2,
         },
     ] {
-        let mut field = empty();
+        let mut field = quick_empty();
         field.ship.y = QUICK_LINE;
         field.spawn(wave, None);
         assert_eq!(field.enemies.len(), 1, "{wave:?}: the leader comes first");
@@ -5319,7 +5330,7 @@ fn followers_in_a_column_are_never_quick_the_leader_can_be() {
 
 #[test]
 fn every_dart_of_a_vee_can_be_quick() {
-    let mut field = empty();
+    let mut field = quick_empty();
     field.ship.y = QUICK_LINE;
     field.spawn(Wave::Vee { x: 120.0, arm: 2 }, None);
     assert_eq!(field.enemies.len(), 5);
@@ -7938,4 +7949,33 @@ fn every_item_flavour_fits_a_banner() {
         let flavour = item.info().flavour;
         assert!(flavour.len() <= items::FLAVOUR_MAX, "{item:?}: {flavour}");
     }
+}
+
+/// Review 2026-12-13: on the run's first leg the `QUICK_LINE` pays and
+/// costs nothing (no QUICK kill, no low drain); from run leg
+/// `QUICK_FROM_STAGE` it does.
+#[test]
+fn the_quick_line_holds_from_the_second_leg() {
+    assert_eq!(QUICK_FROM_STAGE, 2);
+    let mut field = empty();
+    assert_eq!(field.stage, 1);
+    assert!(!field.quick_line_live());
+    field.ship.y = QUICK_LINE;
+    let mut young = parked(Kind::Gunship, 60.0, 40.0);
+    young.age = QUICK_AGE - 1;
+    field.enemies.push(young);
+    assert!(!quick_kill(&mut field, 0));
+    assert_eq!(field.score, Kind::Gunship.points());
+    // Low on leg 1 the gauge drains at the plain rate and never burns.
+    let mut field = chained(5);
+    field.stage = 1;
+    engage(&mut field);
+    field.ship.y = SHIP_BOTTOM;
+    assert_eq!(field.chain_drain(), 1);
+    assert!(!field.gauge_burning());
+    // From leg 2 both hold.
+    field.stage = QUICK_FROM_STAGE;
+    assert!(field.quick_line_live());
+    assert_eq!(field.chain_drain(), CHAIN_LOW_DRAIN);
+    assert!(field.gauge_burning());
 }

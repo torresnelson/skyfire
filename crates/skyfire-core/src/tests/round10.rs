@@ -64,7 +64,7 @@ fn shot_of(family: Family) -> Shot {
 /// Shoot down a young gunship, made `quirk`, with `shot`, the ship's
 /// centre at `y`: whether the kill was quick, and the score it paid.
 fn kill(shot: &Shot, y: f32, quirk: fn(&mut Enemy)) -> (bool, u64) {
-    let mut field = empty();
+    let mut field = quick_empty();
     field.ship.y = y;
     let mut young = parked(Kind::Gunship, 60.0, 40.0);
     young.age = QUICK_AGE - 1;
