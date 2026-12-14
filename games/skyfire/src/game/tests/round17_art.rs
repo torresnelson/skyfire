@@ -245,7 +245,7 @@ fn the_surge_band_keeps_a_tiles_budget_and_tiles_the_field() {
     assert_eq!(surge_band().row(9), RampSprite::new(&BAND[0]).row(9));
     // Whole art px, and twenty tiles span the field in both layouts.
     assert_eq!((w % RENDER_SCALE, h % RENDER_SCALE), (0, 0));
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect().w * RENDER_SCALE;
         assert_eq!(field % w, 0, "{field} fine across");
         assert_eq!(field / w, 20);
@@ -498,7 +498,11 @@ fn surge_band_sheets() {
     }
     shots.save("surge-band", &canvas);
 
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let mut game = playing();
         for _ in 0..240 {
             game.step(NOTHING);
@@ -700,7 +704,11 @@ fn dart_sheets() {
     }
     shots.save("dart-sheet", &canvas);
 
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let mut game = playing();
         game.field.script.clear();
         game.field.leg = Leg::Waves;
@@ -747,7 +755,11 @@ fn crown_screens() {
     let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire-crown") else {
         return;
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);

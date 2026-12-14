@@ -209,6 +209,15 @@ pub(crate) fn panel_frame(canvas: &mut Canvas, rect: Rect) {
 /// fill (`scene_ramps::PANEL`, one line colour a fine row), the
 /// [`panel_frame`], the title cut into the top edge; noted.
 pub(crate) fn draw_box(canvas: &mut Canvas, rect: Rect, name: Option<&str>) {
+    if retro8::on(canvas) && retro8::cabinet::console_box(rect) {
+        retro8::cabinet::well(canvas, rect, name);
+        #[cfg(test)]
+        log::with(|log| {
+            log.boxes.push(rect);
+            log.frames.push((rect, 1));
+        });
+        return;
+    }
     if retro8::on(canvas) {
         retro8::screens::panel(canvas, rect);
     } else {
@@ -1107,11 +1116,20 @@ impl Game {
     ) {
         canvas.set_scale(self.look_now().render_scale());
         canvas.fill(master::BLACK);
+        // Calls to act read CLICK in the cabinet (`cabinet::call`).
+        let _desk = retro8::cabinet::desk(layout.cabinet);
         if self.phase == Phase::Ready {
             // The hangar owns the whole canvas.
             return self.draw_hangar(canvas, layout);
         }
         let whole = Rect::new(0, 0, layout.size.0, layout.size.1);
+        // The desktop cabinet: the consoles under the HUD, and its boxes
+        // sunk as wells while the guard is held (the retro look only).
+        let _cabinet = (layout.cabinet && retro8::on(canvas)).then(|| {
+            let (now, _) = retro8::backdrop::skies(self);
+            retro8::cabinet::consoles(canvas, layout, now.bands[1]);
+            retro8::cabinet::begin(layout.field_rect())
+        });
         // The corner logo in play: the title has the field's big one.
         if let Some((x, y)) = layout.title_pos
             && self.phase != Phase::Ready
@@ -1206,9 +1224,18 @@ impl Game {
             }
             if button.action == SOUND {
                 draw_sound_button(canvas, button, self.sound_on);
-                panel_frame(canvas, button.rect);
+                if retro8::cabinet::on() {
+                    retro8::cabinet::rewell(canvas, button.rect);
+                } else {
+                    panel_frame(canvas, button.rect);
+                }
             } else {
                 self.draw_button(canvas, button);
+            }
+            if retro8::cabinet::on()
+                && let Some(key) = retro8::cabinet::key_of(button.action)
+            {
+                retro8::cabinet::key_cap(canvas, button.rect, key);
             }
         }
         self.draw_field(canvas, layout, surge);
@@ -1661,7 +1688,11 @@ impl Game {
     fn draw_field(&self, canvas: &mut Canvas, layout: &Layout, surge: Option<skyfire_core::Surge>) {
         let area = layout.field_rect();
         let frame = Rect::new(area.x - 4, area.y - 4, area.w + 8, area.h + 8);
-        draw_box(canvas, frame, None);
+        if retro8::cabinet::on() {
+            retro8::cabinet::bezel(canvas, area);
+        } else {
+            draw_box(canvas, frame, None);
+        }
         let field = &self.field;
         // A bomb flashes the whole sky, then fades through blue (not a
         // bomb dropped too soon after the last flash: `BombFlash`); time
@@ -2508,7 +2539,13 @@ impl Game {
         // a tap to go on most likely lands.
         let chip = Self::end_chip(area);
         let y = (music.y + music.h + chip.y) / 2;
-        centered(canvas, "TAP TO GO ON", (middle, y), WHITE, 2);
+        centered(
+            canvas,
+            &retro8::cabinet::call("TAP TO GO ON"),
+            (middle, y),
+            WHITE,
+            2,
+        );
         draw_box(canvas, chip, None);
         let (text, color) = if self.end_armed() {
             ("SURE?", master::RED)
@@ -2793,7 +2830,8 @@ impl Game {
         }
         if let Some(color) = self.call_color() {
             let y = rect.y + SUMMARY_CALL_Y;
-            centered(canvas, "TAP TO FLY AGAIN", (middle, y), color, 2);
+            let call = retro8::cabinet::call("TAP TO FLY AGAIN");
+            centered(canvas, &call, (middle, y), color, 2);
         }
         // The page pips: the one shown lit.
         for i in 0..2 {

@@ -635,7 +635,7 @@ fn the_tally_fits_four_medals() {
     // boss, read from that field alone).
     let no_hit = game.tally.unwrap().0.no_hit > 0;
     assert_eq!(rows.len(), 8 + usize::from(no_hit), "{rows:?}");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         let rect = Game::tally_rect(field, rows.len());
         assert!(inside_rect(field, rect), "{rect:?} in {field:?}");
@@ -663,7 +663,7 @@ fn the_tally_fits_four_medals() {
 fn every_plate_is_framed() {
     // The hi-bit look's own rule, kept while that look exists.
     let _hibit = hibit_look();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         use crate::palette::cast_ramps::{PLATE_ITEM, PLATE_PLAIN};
         for (text, plate) in [("DILATOR", PLATE_ITEM), ("EXTRA SHIP", PLATE_PLAIN)] {
             let mut game = playing();

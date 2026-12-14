@@ -31,6 +31,7 @@ use super::*;
 
 pub(crate) mod backdrop;
 pub(crate) mod boss;
+pub(crate) mod cabinet;
 pub(crate) mod cast;
 pub(crate) mod deck;
 pub(crate) mod field;

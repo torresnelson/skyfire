@@ -324,7 +324,7 @@ fn the_hud_shows_the_gun() {
     // The hi-bit look's own rule, kept while that look exists.
     let _hibit = hibit_look();
     use crate::game::draw::{GUN_ICON_X, GUN_PIP_X, item_strip_y};
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.field_rect();
         let icon = (area.x + GUN_ICON_X + 6, item_strip_y(area) + 6);
         let pip = (area.x + GUN_PIP_X + 2, area.y + area.h - 7);
@@ -365,7 +365,7 @@ fn the_hud_shows_the_gun() {
 #[test]
 fn the_pause_names_the_gun_and_its_level() {
     use crate::game::draw::Size;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.field_rect();
         let mut game = playing();
         (game.field.ship.family, game.field.ship.level) = (Family::Ray, 1);
@@ -715,7 +715,7 @@ fn the_legend_shows_the_three_gun_pods_on_one_line() {
     let _hibit = hibit_look();
     // (On the first launch's BRIEFING board, where the title had it.)
     use crate::game::draw::{LEGEND_POD_PITCH, board_origin};
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = game_on_ready();
         game.steps = 0;
         assert_eq!(draw::legend_page(game.steps), 0);

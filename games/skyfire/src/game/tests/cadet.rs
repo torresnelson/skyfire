@@ -169,7 +169,7 @@ fn gauge_pixels(game: &Game, layout: &Layout, color: Rgb) -> (usize, usize) {
 
 #[test]
 fn a_holding_gauge_looks_calm() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = in_lull(true);
         assert!(game.field.gauge_holding());
         let (foot, boxed) = gauge_pixels(&game, &layout, draw::GAUGE_HOLD);
@@ -414,7 +414,7 @@ fn the_title_names_the_rookie_shield() {
     }
     // Round sixteen (2.3): the help level, `SHIELDED START n`, says it
     // where ROOKIE SHIELD ON was.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = new_pilot();
         let help = draw::assist::shielded_line(game.help_level());
         assert!(says(&game, &layout, &help), "NORMAL, new pilot");

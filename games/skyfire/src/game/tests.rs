@@ -239,7 +239,7 @@ fn held_keys_move_and_fire() {
 
 #[test]
 fn a_drag_flies_the_ship_by_the_fingers_motion_and_fires() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         let start = game.field.ship.pos();
         // Down well below the ship, so the finger does not cover it.
@@ -560,7 +560,7 @@ fn inside(rect: Rect, size: (i32, i32)) -> bool {
 
 #[test]
 fn layouts_fit_the_canvas_without_overlaps() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         let frame = Rect::new(field.x - 4, field.y - 4, field.w + 8, field.h + 8);
         let mut rects: Vec<Rect> = layout.buttons.iter().map(|b| b.rect).collect();
@@ -605,7 +605,7 @@ fn layouts_fit_the_canvas_without_overlaps() {
 
 #[test]
 fn the_sound_button_toggles_sound_like_the_key_in_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         // On the hangar (its own button, in the corner) the tap mutes
         // without starting a game.
         let mut game = game();
@@ -1053,7 +1053,7 @@ fn busy(game: &mut Game) {
 
 #[test]
 fn every_screen_draws_in_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         let mut game = veteran(Game::new(false, 1, 99_999));
         game.draw(&mut canvas, &layout);
@@ -1305,7 +1305,7 @@ fn master_white() -> sandbox_ui::Rgb {
 #[test]
 fn nothing_on_the_field_draws_outside_it() {
     // In both looks (the retro one the default, the plan's phase 2 goal).
-    for (layout, look) in [landscape(), portrait()]
+    for (layout, look) in [landscape(), portrait(), desktop()]
         .into_iter()
         .flat_map(|layout| [Look::Retro8, Look::HiBit].map(|look| (layout.clone(), look)))
     {
@@ -1410,7 +1410,7 @@ fn every_item_icon_differs() {
 fn the_items_held_show_beside_the_field_or_at_its_foot() {
     // The hi-bit look's own rule, kept while that look exists.
     let _hibit = hibit_look();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         let mut before = Canvas::new(layout.size.0, layout.size.1);
         game.draw(&mut before, &layout);
@@ -1676,7 +1676,11 @@ fn screenshots() {
 /// Every screenshot of the set (both layouts), each handed to `save`
 /// with its name: the `screenshots` test's, and the retro8 tests'.
 pub(crate) fn screenshot_set(save: &dyn Fn(&str, &Canvas)) {
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);
@@ -2320,7 +2324,7 @@ fn actives_shots(shot: &dyn Fn(&Game, &str)) {
 
 #[test]
 fn a_shop_price_is_red_while_the_scrap_is_short() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let red_under_pod = |scrap: u32| {
             let mut game = docked(Node::Shop);
             game.field.scrap = scrap;
@@ -2488,7 +2492,7 @@ fn a_fallen_boss_shows_its_tally_counting_up_with_ticks() {
     let most = TALLY_STEPS / TALLY_TICK;
     assert!((most - 4..=most).contains(&(ticks as u64)), "{ticks}");
     assert_eq!(game.tally_age(), None, "gone");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         cleared().draw(&mut canvas, &layout);
     }
@@ -2531,7 +2535,7 @@ fn the_tally_pays_the_chain_on_its_own_row_in_both_layouts() {
     assert_eq!(rows[0].0, "NO-HIT", "{rows:?}");
     let rows_in_all = 4 + usize::from(no_hit) + game.tally_medals.len();
     assert_eq!(rows.len(), rows_in_all, "{rows:?}");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         let rect = Game::tally_rect(field, rows.len());
         assert!(inside_rect(field, rect), "{rect:?} in {field:?}");
@@ -2711,7 +2715,7 @@ fn the_pause_box_and_game_over_say_when_the_next_ship_comes() {
     game.step(NOTHING);
     assert_eq!(game.next_ship_line(), "NEXT SHIP 420000");
     key(&mut game, Key::Pause);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.field_rect();
         let rect = Game::pause_rect(area);
         assert!(inside_rect(area, rect), "{rect:?}");
@@ -2742,7 +2746,7 @@ fn a_ship_earned_on_a_full_stock_shows_full_in_both_layouts() {
     game.step(NOTHING);
     let pop = *game.field.pops.last().unwrap();
     assert!(pop.full);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         game.draw(&mut canvas, &layout);
         let mut bare = Canvas::new(layout.size.0, layout.size.1);
@@ -2781,7 +2785,7 @@ fn the_game_over_screen_names_the_sector_reached_and_best_chain() {
     // Five legs of eight is nearer VICTORY than 27 links are CHAIN 60.
     assert!(lines.contains(&"CLEAR ZONE 2".to_string()));
     assert!(lines.contains(&"YOU: 5 OF 8".to_string()));
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         game.draw(&mut canvas, &layout);
     }
@@ -2930,7 +2934,7 @@ fn game_on_ready() -> Game {
 
 #[test]
 fn the_full_button_shows_only_on_ready_and_pause_when_available() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let full = layout.full;
         let field = layout.field_rect();
         assert!(full.w >= 44 && full.h >= 44, "{full:?}");
@@ -3034,7 +3038,7 @@ fn heat_is_offered_only_once_unlocked() {
         (2, 2 * skyfire_core::HEAT_STEP)
     );
     assert_eq!(game.progress.pick, 2, "remembered");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut ready = veteran(Game::new(false, 1, 0));
         ready.progress.heat = 1;
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
@@ -3222,6 +3226,7 @@ fn a_medal_finished_by_the_last_crash_still_counts() {
 }
 
 mod banners;
+mod cabinet;
 mod cadet;
 mod hibit_bosses;
 mod hibit_cast;
@@ -4108,7 +4113,7 @@ fn the_flame_turns_gold_above_the_quick_line() {
 
 #[test]
 fn the_quick_line_ticks_sit_on_the_field_edges() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let game = playing();
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         game.draw(&mut canvas, &layout);
@@ -4256,7 +4261,7 @@ fn enemy_bullets_and_pickups_stand_out_on_every_sky() {
 #[test]
 fn the_quick_line_crosses_the_field() {
     use sandbox_ui::pixel::palette::{BROWN, NIGHT};
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         // Where the QUICK line's rules hold.
         game.field.stage = skyfire_core::QUICK_FROM_STAGE;
@@ -4342,7 +4347,7 @@ fn the_title_legend_turns_its_page() {
     assert_eq!(draw::legend_page(draw::LEGEND_PAGE_STEPS - 1), 0);
     assert_eq!(draw::legend_page(draw::LEGEND_PAGE_STEPS), 1);
     assert_eq!(draw::legend_page(2 * draw::LEGEND_PAGE_STEPS), 0);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         // (On the first launch's BRIEFING board.)
         let legend = layout.hangar.board;
         let page = |steps: u64| {
@@ -4372,7 +4377,7 @@ fn every_legend_line_fits_in_both_layouts() {
         .chain(draw::drops_legend().map(str::to_string))
         .collect();
     // On the first launch's BRIEFING board.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.hangar.board;
         let (x, top) = draw::board_origin(&layout.hangar);
         let x = x + draw::LEGEND_TEXT;
@@ -4625,7 +4630,7 @@ fn a_late_lap_shows_its_free_shields_at_the_fields_foot() {
     use draw::{ICON_PITCH, RATION_PITCH, STRIP_ITEMS};
     use skyfire_core::{SHIELD_ZONE, shield_supply};
     assert_eq!(skyfire_core::SHIELD_SUPPLY, 2, "the strings below");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         game.field.set_zone(SHIELD_ZONE - 1);
         assert_ne!(ration_pips(&game, &layout).find(['L', 'E']), Some(0));
@@ -4667,7 +4672,7 @@ fn the_hud_shows_x5_in_the_top_tiers_colour() {
     let mut glyphs = Canvas::new(40, 20);
     sandbox_ui::widgets::label(&mut glyphs, "X5", (1, 1), red, 2);
     let want = reds(&glyphs, Rect::new(0, 0, 40, 20));
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let rect = layout
             .stat_boxes
             .iter()
@@ -4687,7 +4692,7 @@ fn the_hud_shows_x5_in_the_top_tiers_colour() {
 
 #[test]
 fn the_chain_box_holds_a_flashing_x5_and_a_long_chain() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let rect = layout
             .stat_boxes
             .iter()
@@ -4775,7 +4780,7 @@ fn the_tier_callout_shows_on_a_tier_change_and_fades() {
 
 #[test]
 fn the_field_gauge_draws_only_inside_the_field() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         game.banners.live = None;
         let mut bare = Canvas::new(layout.size.0, layout.size.1);
@@ -4925,7 +4930,7 @@ fn the_nearest_medal_is_the_closest_not_the_first() {
 
 #[test]
 fn a_tap_on_the_heat_chip_picks_and_a_tap_elsewhere_flies() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = over_with(3, 1_000, 500);
         game.progress.heat = 2;
         // Not before taps fly again.
@@ -4985,7 +4990,7 @@ fn a_tap_on_the_heat_chip_picks_and_a_tap_elsewhere_flies() {
 
 #[test]
 fn the_summary_fits_the_field_in_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = over_with(8, 123_456_789, 987_654_321);
         game.field.heat = 3;
         game.field.set_zone(23);
@@ -5060,7 +5065,7 @@ fn n_steps_the_music_level() {
 
 #[test]
 fn the_music_chip_steps_on_a_tap() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = playing();
         key(&mut game, Key::Pause);
         let chip = Game::music_chip(layout.field_rect());
@@ -5142,7 +5147,7 @@ fn a_dart_over_a_hull_is_keylined() {
     // A dart over the outpost's plates, in both layouts: every field
     // pixel 1 px outside its art (up, down, left, right), and not inside
     // another sprite, is the keyline.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = over_hull(1);
         game.field.bullets.clear();
         game.field.drops.clear();
@@ -5212,7 +5217,7 @@ fn salvaging() -> Game {
 fn a_salvage_shows_the_leave_beacon() {
     // The hi-bit look's own rule, kept while that look exists.
     let _hibit = hibit_look();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let game = salvaging();
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         let log = draw::log::record(|| game.draw(&mut canvas, &layout));
@@ -5299,7 +5304,7 @@ fn the_mode_chip_cycles_cadet_normal_and_open_heats() {
         ["< HEAT 1 >", "< HEAT 2 >", "< CADET >", "< NORMAL >"]
     );
     // A tap on the chip steps like right, in both layouts.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = game_on_ready();
         let chip = center(game.heat_chip_at(&layout));
         press(&mut game, &layout, FINGER, chip);
@@ -5311,7 +5316,7 @@ fn the_mode_chip_cycles_cadet_normal_and_open_heats() {
 
 #[test]
 fn one_tap_still_starts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = game_on_ready();
         press(&mut game, &layout, FINGER, layout.to_canvas((120.0, 280.0)));
         assert_eq!(game.phase, Phase::Playing, "{:?}", layout.size);
@@ -5424,7 +5429,7 @@ fn a_cadet_clear_says_so_and_offers_normal() {
         }
         game
     };
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         // A tap anywhere else flies NORMAL.
         let mut normal = open();
         press(
@@ -5459,7 +5464,7 @@ fn the_cadet_line_shows_with_the_chip() {
     // While the chip shows CADET the tagline says what CADET does.
     assert!(CADET_LINE.len() <= 17, "{CADET_LINE}");
     assert!(sandbox_ui::pixel::text::drawable(CADET_LINE));
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let says = |game: &Game, text: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             let log = draw::log::record(|| game.draw(&mut canvas, &layout));
@@ -5554,7 +5559,7 @@ fn tap_chip(game: &mut Game, layout: &Layout, pos: (i32, i32)) -> (String, bool)
 #[test]
 fn the_mode_chip_steps_back_on_its_left_half() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let mut game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (_, y) = center(chip);
@@ -5574,7 +5579,7 @@ fn the_mode_chip_steps_back_on_its_left_half() {
 #[test]
 fn the_mode_chip_steps_forward_on_its_right_half() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let mut game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (_, y) = center(chip);
@@ -5594,7 +5599,7 @@ fn the_mode_chip_steps_forward_on_its_right_half() {
 fn a_tap_beside_the_mode_chip_does_not_start_a_run() {
     let (sx, sy) = CHIP_SLOP;
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (mx, my) = center(chip);
@@ -5644,7 +5649,7 @@ fn the_mode_chips_are_thumb_targets_sideways() {
 #[test]
 fn the_chip_slop_covers_no_button() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let target = chip_up(over).heat_target_at(&layout);
             // The game over's buttons, or the hangar's corners and rail.
             let rects: Vec<Rect> = if over {
@@ -5676,7 +5681,7 @@ fn the_chip_slop_covers_no_button() {
 #[test]
 fn the_half_tapped_flashes_for_a_moment() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             for left in [true, false] {
                 let mut game = chip_up(over);
                 let chip = game.heat_chip_at(&layout);
@@ -5708,7 +5713,7 @@ fn the_leave_label_never_covers_the_ship() {
     // The ship anywhere round the beacon: LEAVE stands on its far side,
     // clear of the ship's sprite and keyline (R15).
     let (ex, ey) = skyfire_core::EXIT;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = salvaging();
         let mut sides = (0, 0);
         for dx in (-40..=40).step_by(4) {

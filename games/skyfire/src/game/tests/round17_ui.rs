@@ -66,7 +66,11 @@ fn round17_screenshots() {
     let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire-r17") else {
         return;
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);
@@ -877,7 +881,11 @@ fn round17_p2_screenshots() {
         return;
     };
     use skyfire_core::SurgeEnd;
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str, surge: Option<skyfire_core::Surge>| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw_staged(&mut canvas, &layout, surge);
@@ -1074,7 +1082,11 @@ fn round17_p2_play_screenshots() {
     let lost = flown_surge(Some(100), At::End);
     let gate = escaping_zone_boss(4, 7);
     let cards = gate_three_cards();
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         for (game, screen) in [
             (&warn, "surge-warning"),
             (&live, "surge-live"),
@@ -1128,7 +1140,11 @@ fn round17_p3_screenshots() {
         return;
     };
     use super::round16_ui::{beacon_map, lit};
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);
@@ -1503,7 +1519,11 @@ fn round17_p3_merge_screenshots() {
     let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire-r17p3m") else {
         return;
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);

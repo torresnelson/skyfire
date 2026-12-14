@@ -183,7 +183,7 @@ fn tap_pairs(layout: &Layout) -> Vec<Pair> {
 
 #[test]
 fn a_double_tap_never_acts_on_the_next_screen() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for gap in [2, 15, ECHO_STEPS - 2] {
             for (name, make, pos) in tap_pairs(&layout) {
                 let mut once = make();
@@ -211,7 +211,7 @@ fn a_double_tap_never_acts_on_the_next_screen() {
 
 #[test]
 fn a_tap_after_the_echo_or_elsewhere_acts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         // After `ECHO_STEPS`, the same spot acts as it always has.
         for (name, make, pos) in tap_pairs(&layout) {
             let twice = tapped_twice(make(), &layout, pos, ECHO_STEPS);
@@ -290,7 +290,7 @@ fn an_item_in_a_fight_shows_its_name_on_one_line() {
     let live = game.banners.live.as_ref().expect("its plate");
     assert_eq!((live.message.text.as_str(), live.message.lines), (name, 1));
     assert_eq!(game.second_line(name, None), None);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let log = super::round11::logged(&game, &layout);
         assert!(log.said.iter().any(|s| s.text == name));
         assert!(!log.said.iter().any(|s| s.text == item.info().flavour));
@@ -365,7 +365,7 @@ fn rimmed(canvas: &Canvas, (x, y): (i32, i32)) -> bool {
 #[test]
 fn the_item_taken_pulses_in_its_row() {
     let item = passive();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = taken(Leg::Waves, item);
         game.banners.clear();
         let area = layout.field_rect();
@@ -563,7 +563,7 @@ fn page0(game: &Game) -> Vec<String> {
 
 #[test]
 fn the_first_bare_launch_says_rookie_shield_off() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let says = |game: &Game, text: &str| {
             let log = super::round11::logged(game, &layout);
             log.said.iter().any(|s| s.text == text)
@@ -694,7 +694,7 @@ fn the_pinned_goal_beats_the_bare_best_while_it_trails() {
     assert_eq!(game.pinned_goal().unwrap()[0], "BEAT YOUR BEST");
     game.progress.bare = Some(game.best - 1);
     assert_eq!(game.pinned_goal().unwrap()[0], BARE_GOAL);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let log = super::round11::logged(&game, &layout);
         let line = log.said.iter().find(|s| s.text == BARE_GOAL).unwrap();
         assert!(line.rect.x >= 0 && line.rect.x + line.rect.w <= layout.size.0);
@@ -708,7 +708,7 @@ fn an_item_into_the_active_slot_pulses_there_too() {
         .into_iter()
         .find(|i| matches!(i.info().slot, Slot::Active { .. }))
         .unwrap();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = taken(Leg::Waves, item);
         game.banners.clear();
         game.field.charge = 0;
@@ -781,7 +781,7 @@ pub(super) fn round13_shots(shot: &dyn Fn(&Game, &str)) {
 
 #[test]
 fn round13_screens_draw_in_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         round13_shots(&|game: &Game, _: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);

@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn a_tap_in_the_chip_moat_does_nothing() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let game = chip_up(over);
             let target = game.heat_target_at(&layout);
             let moat = game.heat_moat_at(&layout);
@@ -55,7 +55,7 @@ fn a_tap_in_the_chip_moat_does_nothing() {
 #[test]
 fn a_tap_beyond_the_moat_starts() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let moat = chip_up(over).heat_moat_at(&layout);
             let (mx, my) = center(moat);
             for pos in [
@@ -76,7 +76,7 @@ fn a_tap_beyond_the_moat_starts() {
 #[test]
 fn the_chip_moat_covers_no_button() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let moat = chip_up(over).heat_moat_at(&layout);
             // The hangar's own corner buttons, or the game over's.
             let mut rects: Vec<Rect> = if over {
@@ -126,7 +126,7 @@ fn end_chip_says(game: &Game, layout: &Layout) -> String {
 
 #[test]
 fn end_run_takes_two_taps() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = paused_at(1_000);
         let chip = center(Game::end_chip(layout.field_rect()));
         assert_eq!(end_chip_says(&game, &layout), "END RUN");
@@ -144,7 +144,7 @@ fn end_run_takes_two_taps() {
 
 #[test]
 fn end_run_disarms_after_two_seconds_or_another_tap() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.field_rect();
         let chip = center(Game::end_chip(area));
         // Too slow: the second tap arms it again.
@@ -249,7 +249,7 @@ fn an_ended_run_is_no_cadet_tip_loss() {
 
 #[test]
 fn the_pause_box_fits_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let area = layout.field_rect();
         let pause = Game::pause_rect(area);
         assert!(inside_rect(area, pause), "{pause:?}");
@@ -363,7 +363,7 @@ fn changed(a: &Canvas, b: &Canvas, rect: Rect) -> usize {
 
 #[test]
 fn a_shield_break_shatters() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = shield_broken(false);
         let shatter = game.shatter.expect("the ring shatters");
         let (x, y) = layout.to_canvas((shatter.x, shatter.y));
@@ -393,7 +393,7 @@ fn a_shield_break_shatters() {
 
 #[test]
 fn the_shards_stay_on_the_field() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = shield_broken(false);
         let whole = Rect::new(0, 0, layout.size.0, layout.size.1);
         let area = layout.field_rect();

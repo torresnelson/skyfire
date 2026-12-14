@@ -826,7 +826,8 @@ impl Game {
             (false, false) => self.call_color().map(|c| (CALL_LATER, c)),
         };
         if let Some((text, colour)) = call {
-            outlined(canvas, text, wall.call, colour, master::BLACK, 2, area);
+            let text = super::retro8::cabinet::call(text);
+            outlined(canvas, &text, wall.call, colour, master::BLACK, 2, area);
         }
     }
 
@@ -891,7 +892,8 @@ impl Game {
         };
         if let Some((text, colour)) = line {
             let at = (center(wall.band).0, wall.call.1);
-            outlined(canvas, text, at, colour, master::BLACK, 2, area);
+            let text = super::retro8::cabinet::call(text);
+            outlined(canvas, &text, at, colour, master::BLACK, 2, area);
         }
     }
 
@@ -1420,6 +1422,8 @@ impl Game {
                         level => level.to_string(),
                     },
                 ),
+                // The cabinet names its key, as its key caps do.
+                Control::Full if layout.cabinet => ("FULL SCREEN", "F".to_string()),
                 Control::Full => ("FULL SCREEN", "TAP".to_string()),
                 Control::Scanlines => (
                     "SCANLINES",

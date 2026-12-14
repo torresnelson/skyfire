@@ -174,6 +174,41 @@ pub fn landscape_hangar() -> HangarLayout {
     }
 }
 
+/// In the desktop cabinet, on the 640 x 336 canvas: the sideways
+/// arrangement spread to the wider wall (bays 202 px wide, the door
+/// and the rail band centred on it), everything 8 px or more from the
+/// canvas's edges.
+pub fn desktop_hangar() -> HangarLayout {
+    let (w, h) = (202, 66);
+    let bay = |i: i32| Rect::new(8 + (i % 3) * (w + 9), 90 + (i / 3) * (h + 8), w, h);
+    HangarLayout {
+        portrait: false,
+        door: Rect::new(236, 6, 168, 40),
+        goal_y: 52,
+        bays: [bay(0), bay(1), bay(2), bay(3), bay(4), bay(5)],
+        board: Rect::new(8, 90, 624, 142),
+        chip: Rect::new(32, 254, 140, 32),
+        best_at: (102, 302),
+        band: Rect::new(208, 240, 432, 96),
+        fighter: (316, 264),
+        deck: Rect::new(268, 290, 96, 8),
+        launch: Rect::new(456, 250, 168, 48),
+        resume: Rect::new(440, 250, 184, 48),
+        fresh: Rect::new(240, 250, 184, 48),
+        call: (424, 318),
+        sound: Rect::new(592, 4, 44, 44),
+        full: Rect::new(4, 4, 44, 44),
+        small: 2,
+        panel: PanelLayout {
+            head: Rect::new(10, 10, 620, 30),
+            content: Rect::new(14, 50, 612, 222),
+            back: Rect::new(8, 280, 144, 48),
+            action: Rect::new(488, 280, 144, 48),
+            pips_y: 288,
+        },
+    }
+}
+
 /// Where the keyboard focus is on the wall.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Focus {
