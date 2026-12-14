@@ -18,7 +18,7 @@ use crate::game::draw::{DEPTH_BOX, FRACTURE_MARK};
 use crate::game::gate::FRACTURE_STEP;
 use crate::game::lanes;
 use sandbox_ui::pixel::palette as master;
-use sandbox_ui::widgets::{GOLD, WHITE};
+use sandbox_ui::widgets::{GOLD, GREEN, WHITE};
 use skyfire_core::route::ZONE_LEGS;
 use skyfire_core::zone::Rung;
 use skyfire_core::{Fracture, Fractures};
@@ -265,6 +265,30 @@ fn fracture_cards_and_back_are_thumb_sized_and_apart() {
         }
         assert!((b.y - (a.y + a.h)) as f32 * k >= 8.0);
         assert!((back.y - (b.y + b.h)) as f32 * k >= 8.0 * 2.0);
+    }
+}
+
+#[test]
+fn the_fracture_payoff_stands_at_full_size() {
+    // The multiplier now and with the card: scale 2 in every layout,
+    // as the other decision lines (it fell to scale 1 as `SCORE X1.5
+    // -> X2.62`, 226 px for 220).
+    for layout in [portrait(), landscape(), desktop()] {
+        for held in [
+            vec![],
+            vec![(Fracture::Crowded, 2), (Fracture::HeavySky, 2)],
+        ] {
+            let game = fracture_gate(&held);
+            let want = format!(
+                "{} -> {}",
+                game.field.multiplier_label(),
+                game.field.dive_label(true)
+            );
+            let log = drawn(&game, &layout);
+            let line = said(&log, &want).expect("the payoff");
+            assert_eq!(line.size, draw::Size::Scale(2), "{want}");
+            assert_eq!(line.color, GREEN);
+        }
     }
 }
 
@@ -1963,36 +1987,37 @@ fn says(log: &draw::log::Log, text: &str) -> bool {
 }
 
 #[test]
-fn the_beacon_plate_wears_the_mark_and_the_foot_says_its_pay() {
-    for layout in [portrait(), landscape()] {
+fn the_beacon_card_wears_the_mark_and_next_says_its_pay() {
+    for layout in [desktop(), portrait(), landscape()] {
         let (game, lane) = beacon_map(0);
         let log = drawn(&game, &layout);
-        let plate = lanes::on_canvas(lanes::plate(3, lane), &layout);
-        let panel = lanes::on_canvas(lanes::panel(), &layout);
-        // The mark in the plate's corner, clear of its icon and words.
+        let card = lanes::chart_card(&layout, 3, lane);
+        // The mark inside the beacon's card, clear of its words.
         let (mark, dim) = *log
             .champions
             .iter()
-            .find(|(m, _)| within(plate, *m))
-            .expect("a mark on the beacon plate");
-        assert!(!dim, "the plate is open");
-        let (x, _) = center(plate);
-        let icon = Rect::new(x - 16, plate.y + 4, 32, 32);
-        assert!(!overlap(mark, icon), "{mark:?} over the icon");
-        for line in log.said.iter().filter(|l| within(plate, l.rect)) {
+            .find(|(m, _)| within(card, *m))
+            .expect("a mark on the beacon card");
+        assert!(!dim, "the card is open");
+        for line in log.said.iter().filter(|l| within(card, l.rect)) {
             assert!(!overlap(mark, line.rect), "{mark:?} over {}", line.text);
         }
-        // The pay, gold at 1.5x (round seventeen), in the help's place.
+        // The cursor elsewhere: NEXT tells that stop, no beacon pay.
+        assert!(!says(&log, BEACON_REWARD));
+        assert!(says(&log, MAP_HELP) || says(&log, game.map_help(&layout)));
+        // The cursor on it: NEXT says its pay, gold, led by the mark.
+        let (game, _) = beacon_map(1);
+        let log = drawn(&game, &layout);
+        let next = lanes::chart_next(&layout);
         let pay = said(&log, BEACON_REWARD).expect("the beacon's pay");
         assert_eq!((pay.size, pay.color), (draw::Size::Mid, GOLD));
-        assert!(within(panel, pay.rect), "{:?}", pay.rect);
-        assert!(!says(&log, MAP_HELP));
+        assert!(within(next, pay.rect), "{:?}", pay.rect);
         let lead = log
             .champions
             .iter()
             .find(|(m, _)| m.y < pay.rect.y + pay.rect.h && m.y + m.h > pay.rect.y)
             .expect("the mark leads the pay");
-        assert!(within(panel, lead.0) && !overlap(lead.0, pay.rect));
+        assert!(within(next, lead.0) && !overlap(lead.0, pay.rect));
         // On a phone the pay's capitals stand 10 CSS px or more.
         assert!(14.0 * css(&layout) >= 10.0);
     }
@@ -2000,10 +2025,8 @@ fn the_beacon_plate_wears_the_mark_and_the_foot_says_its_pay() {
 
 #[test]
 fn the_boss_wears_the_champion_dim_until_the_cursor_or_the_beacon_lights_it() {
-    for layout in [portrait(), landscape()] {
-        let gate_foot = layout.field.1 + lanes::GATE_LINE_Y + 8;
-        let (x, y) = lanes::node_center(ZONE_LEGS, skyfire_core::MIDDLE);
-        let boss_icon = lanes::on_canvas(Rect::new(x - 16, y - 16, 32, 32), &layout);
+    for layout in [desktop(), portrait(), landscape()] {
+        let boss = lanes::chart_boss(&layout);
         let word = |game: &Game| {
             let log = drawn(game, &layout);
             let line = said(&log, plate::CHAMPION_WORD).expect("CHAMPION").clone();
@@ -2011,17 +2034,13 @@ fn the_boss_wears_the_champion_dim_until_the_cursor_or_the_beacon_lights_it() {
                 .champions
                 .iter()
                 .copied()
-                .find(|(m, _)| m.y + m.h <= boss_icon.y && within(layout.field_rect(), *m))
-                .expect("a mark over the boss");
-            // Over the boss's icon, under the gate line, off leg C's
-            // plates.
-            for rect in [line.rect, mark.0] {
-                assert!(rect.y >= gate_foot, "{rect:?} on the gate line");
-                assert!(rect.y + rect.h <= boss_icon.y, "{rect:?} on the boss");
-                for lane in 0..skyfire_core::LANES {
-                    let plate = lanes::on_canvas(lanes::plate(3, lane), &layout);
-                    assert!(!overlap(rect, plate));
-                }
+                .find(|(m, _)| within(boss, *m))
+                .expect("a mark on the boss card");
+            // On the boss card, clear of its other words.
+            assert!(within(boss, line.rect), "{:?}", line.rect);
+            for other in log.said.iter().filter(|l| l.text != line.text) {
+                assert!(!overlap(other.rect, line.rect), "{} on it", other.text);
+                assert!(!overlap(other.rect, mark.0), "{} on the mark", other.text);
             }
             assert!(!overlap(line.rect, mark.0));
             (line.color, mark.1)
@@ -2042,7 +2061,7 @@ fn the_boss_wears_the_champion_dim_until_the_cursor_or_the_beacon_lights_it() {
         let log = drawn(&game, &layout);
         assert!(!says(&log, plate::CHAMPION_WORD));
         assert!(log.champions.is_empty());
-        assert!(says(&log, MAP_HELP));
+        assert!(says(&log, game.map_help(&layout)));
     }
 }
 
@@ -2329,7 +2348,7 @@ fn the_map_and_the_hud_wear_the_real_tint() {
         assert_eq!(game.map_tint(), Some(tint));
         let open = plate::mark_inks(Some(tint)).1;
         let log = drawn(&game, &layout);
-        let plate = lanes::on_canvas(lanes::plate(3, lane), &layout);
+        let plate = lanes::chart_card(&layout, 3, lane);
         let &(mark, _) = log
             .champions
             .iter()

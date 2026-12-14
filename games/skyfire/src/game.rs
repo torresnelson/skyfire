@@ -22,7 +22,7 @@
 use crate::{backdrop, palette};
 use pixelfont::Rect;
 use sandbox_ui::widgets::{SOUND, center, sound_button};
-use sandbox_ui::{PointerId, Rgb};
+use sandbox_ui::{InputKind, PointerId, Rgb};
 use skyfire_core::{
     Assist, Attack, Award, BossEnd, BossKind, Event as FieldEvent, Family, Field, HEAT_LEVELS,
     HEIGHT as FIELD_H, Held, Item, Leg, Node, PLAYER_TOP, Pace, RunSave, SHIP_BOTTOM, SHIP_LEFT,
@@ -530,6 +530,11 @@ pub enum Event {
     },
     Release {
         id: PointerId,
+    },
+    /// The mouse moved to here with no button down (a pointer that
+    /// hovers: never a finger). The route chart shows the stop under it.
+    Hover {
+        pos: (i32, i32),
     },
 }
 
@@ -1075,6 +1080,9 @@ pub struct Game {
     pub wreck: Option<Wreck>,
     /// The map's choice under the keyboard cursor, left to right.
     pub route_cursor: usize,
+    /// The input used last: a key, a click or a tap (`None` before any).
+    /// The route chart's help and the calls to act speak its words.
+    pub input: Option<InputKind>,
     /// Banners asked while the map or the gate was up, to show once play
     /// is back.
     pub held_banners: Vec<String>,
@@ -1264,6 +1272,7 @@ impl Game {
             lean_held: 0,
             wreck: None,
             route_cursor: 0,
+            input: None,
             held_banners: Vec::new(),
             gate_cursor: 0,
             boon_at: None,
@@ -2522,9 +2531,10 @@ impl Game {
             return None;
         }
         let next = self.field.zone_leg() + 1;
-        self.field.choices().iter().position(|&(lane, _)| {
-            full_hit(lanes::on_canvas(lanes::plate(next, lane), layout), pos)
-        })
+        self.field
+            .choices()
+            .iter()
+            .position(|&(lane, _)| full_hit(lanes::chart_card(layout, next, lane), pos))
     }
 
     /// A fight is on: waves, a warning or a boss.
@@ -2791,6 +2801,12 @@ impl Game {
     }
 
     pub fn handle(&mut self, event: Event, layout: &Layout) -> Outcome {
+        match event {
+            Event::Key(_) => self.input = Some(InputKind::Keys),
+            Event::Press { id, .. } if id.is_touch() => self.input = Some(InputKind::Touch),
+            Event::Press { .. } => self.input = Some(InputKind::Mouse),
+            _ => {}
+        }
         let Event::Press { id, pos } = event else {
             return self.handle_now(event, layout);
         };
@@ -2884,8 +2900,10 @@ impl Game {
             Event::Key(Key::Full) => self.full_asked = self.fullscreen,
             Event::Key(Key::Start | Key::Fire) if self.phase != Phase::Playing => self.go(),
             Event::Key(Key::Start | Key::Fire) if self.on_route() => self.pick(self.route_cursor),
-            Event::Key(Key::Left) if self.on_route() => self.step_cursor(-1),
-            Event::Key(Key::Right) if self.on_route() => self.step_cursor(1),
+            // Wide, the choices stack in a column; upright they stand
+            // in a row: either pair of arrows walks them.
+            Event::Key(Key::Left | Key::Up) if self.on_route() => self.step_cursor(-1),
+            Event::Key(Key::Right | Key::Down) if self.on_route() => self.step_cursor(1),
             Event::Key(key) if self.at_gate().is_some() && self.gate_key(key) => {}
             Event::Key(Key::Left) if self.heat_offered() => self.next_heat(-1),
             Event::Key(Key::Right) if self.heat_offered() => self.next_heat(1),
@@ -2915,6 +2933,14 @@ impl Game {
                     let left = pos.0 < middle;
                     self.next_heat(if left { -1 } else { 1 });
                     self.chip_tap = Some((left, self.steps));
+                    return self.outcome();
+                }
+                if self.on_route() {
+                    // The chart owns the screen: its cards are the only
+                    // targets (the play buttons are not drawn).
+                    if let Some(card) = self.card_at(pos, layout) {
+                        self.pick(card);
+                    }
                     return self.outcome();
                 }
                 match button_at(&layout.buttons, pos) {
@@ -2951,6 +2977,12 @@ impl Game {
                 }
             }
             Event::Release { id } => self.drags.retain(|d| d.id != id),
+            Event::Hover { pos } => {
+                // A hover shows a stop; only a click or a key flies it.
+                if let Some(card) = self.card_at(pos, layout) {
+                    self.route_cursor = card;
+                }
+            }
         }
         self.outcome()
     }

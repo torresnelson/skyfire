@@ -127,6 +127,9 @@ struct Skyfire {
     cabinet: Layout,
     /// Steps owed, as a fraction of a step.
     carry: f32,
+    /// Where the mouse was last seen hovering (`sandbox_ui::hover_moved`
+    /// turns only real moves into `Event::Hover`).
+    hover: Option<(i32, i32)>,
 }
 
 /// This frame's input and clock.
@@ -291,6 +294,7 @@ fn main() {
         portrait: game::portrait(),
         cabinet: game::desktop(),
         carry: 0.0,
+        hover: None,
     };
     // The desktop opens a window that holds the cabinet at 2x (the
     // smallest that does: `game::CABINET_MIN_SCALE`).
@@ -334,6 +338,7 @@ fn play(
         portrait,
         cabinet,
         carry,
+        hover,
     } = &mut *skyfire;
     // The window's size as the pointers measure it: the canvas's CSS
     // size in the browser, logical pixels on the desktop.
@@ -367,6 +372,13 @@ fn play(
             .iter()
             .map(|p| Event::Release { id: p.id }),
     );
+    // A mouse moving with no button down hovers (the route chart shows
+    // the stop under it); a resting cursor sends nothing.
+    if let Some(pos) = sandbox_ui::hover_moved(hover, pointers.hover)
+        && pointers.down.is_empty()
+    {
+        events.push(Event::Hover { pos });
+    }
     let held = held_keys(keys);
 
     let page = Page::now(&input.focus);

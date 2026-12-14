@@ -38,6 +38,7 @@ pub const RENDER_SCALE: i32 = 2;
 pub(crate) mod assist;
 pub(crate) mod boss;
 pub(crate) mod cast;
+pub(crate) mod chart;
 pub(crate) mod deck;
 pub(crate) mod fx;
 pub(crate) mod map;
@@ -1116,11 +1117,18 @@ impl Game {
     ) {
         canvas.set_scale(self.look_now().render_scale());
         canvas.fill(master::BLACK);
-        // Calls to act read CLICK in the cabinet (`cabinet::call`).
-        let _desk = retro8::cabinet::desk(layout.cabinet);
+        // Calls to act read CLICK for a mouse, TAP for a finger
+        // (`cabinet::call`): the last input's words, else the layout's.
+        let _desk = retro8::cabinet::desk(self.click_words(layout));
         if self.phase == Phase::Ready {
             // The hangar owns the whole canvas.
             return self.draw_hangar(canvas, layout);
+        }
+        if self.chart_shown() {
+            // The route chart owns the whole canvas (the pause box over
+            // it when paused).
+            self.draw_route_chart(canvas, layout);
+            return self.draw_message(canvas, layout);
         }
         let whole = Rect::new(0, 0, layout.size.0, layout.size.1);
         // The desktop cabinet: the consoles under the HUD, and its boxes
@@ -1808,7 +1816,6 @@ impl Game {
             let at = fx::fine_at(canvas, layout, (bullet.x, bullet.y));
             fx::draw_bullet(canvas, bullet, at, self.steps, area);
         }
-        self.draw_map(canvas, layout);
         self.draw_gate(canvas, layout);
         if field.bomb_steps > 0 {
             // A ring of fire spreading out from the ship.

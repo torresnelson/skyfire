@@ -215,10 +215,13 @@ fn the_later_wall_says_how_to_launch() {
                 .flatten()
                 .all(|c| *c == (later.clone(), master::WHITE))
         );
-        // Gold after a stray tap.
+        // Gold after a stray tap, in a finger's words (TAP in the
+        // cabinet too).
         let mut nudged = early();
         press(&mut nudged, &layout, FINGER, center(layout.hangar.door));
-        assert_eq!(call(&nudged, &layout), Some((later.clone(), GOLD)));
+        let tapped =
+            crate::game::draw::retro8::cabinet::call_for("TAP LAUNCH OR SPACE", false).into_owned();
+        assert_eq!(call(&nudged, &layout), Some((tapped, GOLD)));
         // The first launch keeps its own call.
         let first = Game::new(false, 1, 0);
         let first_call =

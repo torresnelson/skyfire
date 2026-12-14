@@ -563,6 +563,8 @@ impl Game {
                 }
                 Some(Outcome::Continue)
             }
+            // The hangar has no hover look.
+            Event::Hover { .. } => Some(Outcome::Continue),
         }
     }
 

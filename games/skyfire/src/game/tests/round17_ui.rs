@@ -1224,7 +1224,8 @@ fn choice_text_stands_at_1_5x_in_both_layouts() {
                 .unwrap_or_else(|| panic!("{text} at 1.5x"));
             // 21 fine px of capitals: 10.5 canvas px.
             assert_eq!(line.rect.h, 11, "{text}");
-            assert!(within(layout.field_rect(), line.rect), "{text}");
+            let canvas = Rect::new(0, 0, layout.size.0, layout.size.1);
+            assert!(within(canvas, line.rect), "{text}");
             heights.push((layout.size, text, 10.5 * px));
         }
     }
@@ -1237,48 +1238,48 @@ fn choice_text_stands_at_1_5x_in_both_layouts() {
 }
 
 #[test]
-fn the_beacon_pay_names_pod_scrap_and_no_hit_and_fits_the_foot() {
+fn the_beacon_pay_names_pod_scrap_and_no_hit_and_fits_next() {
     use super::round16_ui::beacon_map;
     use crate::game::draw::map::BEACON_REWARD;
     for word in ["+1 POD", "X2", "SCRAP", "NO-HIT"] {
         assert!(BEACON_REWARD.contains(word), "{word}");
     }
-    for cursor in [0, 1] {
-        for layout in [portrait(), landscape()] {
-            let (game, _) = beacon_map(cursor);
-            let log = drawn(&game, &layout);
-            let pay = said(&log, BEACON_REWARD).expect("the pay");
-            assert_eq!(pay.size, Size::Mid);
-            // Inside the panel's inner frame.
-            let p = lanes::on_canvas(lanes::panel(), &layout);
-            let inner = Rect::new(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
-            assert!(within(inner, pay.rect), "{:?} in {inner:?}", pay.rect);
-            let mark = log
-                .champions
-                .iter()
-                .find(|(m, _)| m.y < pay.rect.y + pay.rect.h && m.y + m.h > pay.rect.y)
-                .expect("the mark leads it")
-                .0;
-            assert!(within(inner, mark) && mark.x + mark.w <= pay.rect.x);
-            for line in log.said.iter().filter(|l| l.text != BEACON_REWARD) {
-                assert!(!overlap(line.rect, pay.rect), "{} over the pay", line.text);
-            }
+    for layout in [desktop(), portrait(), landscape()] {
+        // The cursor on the beacon (choice 1).
+        let (game, _) = beacon_map(1);
+        let log = drawn(&game, &layout);
+        let pay = said(&log, BEACON_REWARD).expect("the pay");
+        assert_eq!(pay.size, Size::Mid);
+        // Inside the NEXT strip's inner frame.
+        let p = lanes::chart_next(&layout);
+        let inner = Rect::new(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
+        assert!(within(inner, pay.rect), "{:?} in {inner:?}", pay.rect);
+        let mark = log
+            .champions
+            .iter()
+            .find(|(m, _)| m.y < pay.rect.y + pay.rect.h && m.y + m.h > pay.rect.y)
+            .expect("the mark leads it")
+            .0;
+        assert!(within(inner, mark) && mark.x + mark.w <= pay.rect.x);
+        for line in log.said.iter().filter(|l| l.text != BEACON_REWARD) {
+            assert!(!overlap(line.rect, pay.rect), "{} over the pay", line.text);
         }
     }
 }
 
 #[test]
-fn the_champion_tag_clears_the_gate_line_the_boss_and_the_plates() {
+fn the_champion_tag_stands_on_the_boss_card_clear_of_the_rest() {
     use super::round16_ui::{beacon_map, lit};
-    for layout in [portrait(), landscape()] {
+    for layout in [desktop(), portrait(), landscape()] {
         let game = lit(beacon_map(0).0);
         let log = drawn(&game, &layout);
         let tag = said(&log, plate::CHAMPION_WORD).expect("the tag");
         assert_eq!(tag.size, Size::Mid);
-        let (x, y) = lanes::node_center(ZONE_LEGS, skyfire_core::MIDDLE);
-        let icon = lanes::on_canvas(Rect::new(x - 16, y - 16, 32, 32), &layout);
-        assert!(tag.rect.y + tag.rect.h <= icon.y, "{:?}", tag.rect);
-        assert!(tag.rect.y >= layout.field.1 + lanes::GATE_LINE_Y + 8);
+        assert!(
+            within(lanes::chart_boss(&layout), tag.rect),
+            "{:?}",
+            tag.rect
+        );
         for other in log.said.iter().filter(|l| l.text != tag.text) {
             assert!(
                 !overlap(other.rect, tag.rect),
@@ -1293,25 +1294,31 @@ fn the_champion_tag_clears_the_gate_line_the_boss_and_the_plates() {
 }
 
 #[test]
-fn map_links_stop_under_the_boss_name_on_every_seed() {
-    let mut reached = 0;
+fn chart_links_cross_no_words_and_reach_the_boss_on_every_seed() {
     for seed in 1..=50 {
-        for layout in [portrait(), landscape()] {
-            let game = super::round15_ui::on_map_c(seed, 1 + (seed % 9) as u32);
-            let name = game.map_boss_name(&layout);
+        for layout in [desktop(), portrait(), landscape()] {
+            let zone = 1 + (seed % 9) as u32;
+            let game = super::round15_ui::on_map_c(seed, zone);
             let log = drawn(&game, &layout);
-            assert!(said(&log, game.field.map.boss.label(game.field.zone())).is_some());
+            assert!(said(&log, game.field.map.boss.label(zone)).is_some());
+            let panel = lanes::chart_panel(&layout);
+            let boss = lanes::chart_boss(&layout);
+            let mut reached = false;
             for link in &log.links {
-                assert!(!overlap(*link, name), "seed {seed}: {link:?} in {name:?}");
+                assert!(within(panel, *link), "seed {seed}: {link:?}");
+                for line in &log.said {
+                    assert!(
+                        !overlap(*link, line.rect),
+                        "seed {seed}: {link:?} over {}",
+                        line.text
+                    );
+                }
+                let grown = Rect::new(boss.x - 2, boss.y - 2, boss.w + 4, boss.h + 4);
+                reached |= overlap(*link, grown);
             }
-            let under = name.y + name.h + draw::map::LINK_CLEAR;
-            if log.links.iter().any(|l| l.y == under) {
-                reached += 1;
-            }
+            assert!(reached, "seed {seed}: no link reaches the boss");
         }
     }
-    // The links still reach the name's foot.
-    assert!(reached >= 90, "{reached}");
 }
 
 /// The banner's band and the tally's box as drawn in `log`: the box is
