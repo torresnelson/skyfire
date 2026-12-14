@@ -166,7 +166,8 @@ fn key_for(code: KeyCode) -> Option<Key> {
         KeyCode::ArrowRight | KeyCode::KeyD => Some(Key::Right),
         KeyCode::ArrowUp | KeyCode::KeyW => Some(Key::Up),
         KeyCode::ArrowDown | KeyCode::KeyS => Some(Key::Down),
-        _ => None,
+        // A digit: the desktop hangar's record tabs (1 to 5).
+        _ => symbol_for(code).filter(char::is_ascii_digit).map(Key::Type),
     }
 }
 

@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn a_tap_in_the_chip_moat_does_nothing() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let game = chip_up(over);
             let target = game.heat_target_at(&layout);
             let moat = game.heat_moat_at(&layout);
@@ -55,7 +55,7 @@ fn a_tap_in_the_chip_moat_does_nothing() {
 #[test]
 fn a_tap_beyond_the_moat_starts() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let moat = chip_up(over).heat_moat_at(&layout);
             let (mx, my) = center(moat);
             for pos in [

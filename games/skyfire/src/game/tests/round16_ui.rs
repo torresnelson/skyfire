@@ -1279,7 +1279,7 @@ fn with_save(mut game: Game, zone: u32, costs: bool) -> Game {
 
 /// A pilot back in the hangar with a run saved for zone `zone`
 /// (`costs`: saved in flight, resuming costs a ship).
-fn saved(zone: u32, costs: bool) -> Game {
+pub(super) fn saved(zone: u32, costs: bool) -> Game {
     with_save(early(), zone, costs)
 }
 

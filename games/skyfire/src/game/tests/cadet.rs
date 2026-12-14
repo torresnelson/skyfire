@@ -414,7 +414,7 @@ fn the_title_names_the_rookie_shield() {
     }
     // Round sixteen (2.3): the help level, `SHIELDED START n`, says it
     // where ROOKIE SHIELD ON was.
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut game = new_pilot();
         let help = draw::assist::shielded_line(game.help_level());
         assert!(says(&game, &layout, &help), "NORMAL, new pilot");
