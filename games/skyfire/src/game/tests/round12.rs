@@ -12,7 +12,7 @@ use crate::game::hub::LOCKED_LINE;
 
 #[test]
 fn a_locked_heat_says_its_condition_once() {
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let game = locked();
         let log = logged(&game, &layout);
         let count = |text: &str| log.said.iter().filter(|s| s.text == text).count();
@@ -30,7 +30,7 @@ fn a_locked_heat_says_its_condition_once() {
 
 #[test]
 fn the_call_clears_the_canvas_foot() {
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let first = Game::new(false, 1, 0);
         let later = early();
         let mut nudged = early();
@@ -164,7 +164,7 @@ fn click(game: &mut Game, layout: &Layout, pos: (i32, i32)) {
 #[test]
 fn a_click_leaves_space_on_launch() {
     use crate::game::hangar::Station;
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let bays = layout.hangar.bays;
         // A shut bay clicked, its caption read out, then Space.
         let mut game = early();
@@ -254,7 +254,7 @@ fn every_flier_that_fires_back_shows_its_core() {
 
 #[test]
 fn a_rail_tap_in_a_light_up_launches() {
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let band = layout.hangar.band;
         let corners = [
             center(layout.hangar.launch),

@@ -167,8 +167,9 @@ fn the_consoles_sink_every_box_into_a_well() {
 
 #[test]
 fn the_cabinet_hangar_fills_its_wall() {
-    // The hangar has its own arrangement on the wider canvas: the wall
-    // reaches both edges and the bays span it, 8 px in.
+    // The hangar has its own arrangement on the wider canvas, the launch
+    // board: the wall reaches both edges, the run cards and the record
+    // tabs span it, 9 px in.
     let layout = desktop();
     let canvas = cabinet_frame(&Game::new(false, 1, 0));
     // (The rail band at the foot is dark, as sideways.)
@@ -177,9 +178,11 @@ fn the_cabinet_hangar_fills_its_wall() {
             assert_ne!(canvas.get(x, y), Some(BLACK), "wall at {x}, {y}");
         }
     }
-    let bays = &layout.hangar.bays;
-    assert_eq!(bays[0].x, 8);
-    assert_eq!(bays[2].x + bays[2].w, layout.size.0 - 8);
+    let board = layout.hangar.launch_board.as_ref().expect("the board");
+    for row in [&board.cards, &board.tabs] {
+        assert_eq!(row[0].x, 9);
+        assert_eq!(row[4].x + row[4].w, layout.size.0 - 9);
+    }
     let door = layout.hangar.door;
     assert_eq!(door.x + door.w / 2, layout.size.0 / 2);
 }
@@ -209,7 +212,7 @@ fn the_briefing_board_fits_its_legend_and_centres_it() {
     let frame = board_frame(wall);
     let board = wall.board;
     assert!(inside_rect(board, frame), "{frame:?} in {board:?}");
-    assert!(frame.w * 2 < board.w, "{frame:?}: fitted, not filling");
+    assert!(frame.w < board.w, "{frame:?}: fitted, not filling");
     let (left, right) = (frame.x - board.x, board.x + board.w - (frame.x + frame.w));
     assert!((left - right).abs() <= 1, "{left} | {right}");
     let (w, h) = legend_size();

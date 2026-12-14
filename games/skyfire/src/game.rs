@@ -370,7 +370,8 @@ pub enum Key {
     /// H: back to the hangar from the game over.
     Hangar,
     /// A letter or digit, sent instead of its game key while the seed
-    /// entry is open ([`Game::typing`]).
+    /// entry is open ([`Game::typing`]); a digit at any time (the
+    /// desktop hangar's record tabs, 1 to 5).
     Type(char),
 }
 
@@ -1453,6 +1454,10 @@ impl Game {
         };
         self.progress.pick = heat;
         self.progress.cadet = cadet;
+        // The desktop board's HEAT card shows the heat last picked.
+        if !cadet && heat > 0 {
+            self.hub.heat = heat;
+        }
         if !cadet && heat > 0 {
             // A new heat's NEW tag goes once it is picked.
             hangar::see(&mut self.progress, &[Part::Heat(heat)]);

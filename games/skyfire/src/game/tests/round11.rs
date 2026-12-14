@@ -81,7 +81,7 @@ fn a_locked_heat_draws_launch_shut() {
     // The shut word reads as text, its edge as an object (WCAG).
     assert!(master::contrast(master::DIM, master::BLACK) >= 4.5);
     assert!(master::contrast(master::GREY, master::BLACK) >= 3.0);
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let wall = &layout.hangar;
         let open = early();
         let shut = locked();
@@ -197,7 +197,7 @@ fn call(game: &Game, layout: &Layout) -> Option<(String, Rgb)> {
 #[test]
 fn the_later_wall_says_how_to_launch() {
     use sandbox_ui::pixel::palette as master;
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let later =
             crate::game::draw::retro8::cabinet::call_for("TAP LAUNCH OR SPACE", layout.cabinet)
                 .into_owned();
@@ -234,7 +234,7 @@ fn the_later_wall_says_how_to_launch() {
 #[test]
 fn a_tap_in_a_light_up_only_skips() {
     use super::hub::three_new;
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let wall = &layout.hangar;
         for pos in [center(wall.bays[0]), center(wall.door)] {
             let mut game = three_new();
@@ -268,7 +268,7 @@ fn a_tap_in_a_light_up_only_skips() {
 #[test]
 fn a_shut_bay_tap_rattles_and_leaves_launch_alone() {
     use crate::game::hangar::Station;
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut game = early();
         game.take_sounds();
         let daily = layout.hangar.bays[Station::Daily.index()];
@@ -449,7 +449,7 @@ fn a_shut_bay_tap_says_how_it_opens() {
     use crate::game::hangar::{self as rules, Light, Station};
     use sandbox_ui::pixel::palette as master;
     let two = draw::Size::Scale(2);
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut checked = 0;
         for base in [|| pilot(1, 1, 0), || pilot(2, 0, 0), early] {
             for station in Station::ALL {

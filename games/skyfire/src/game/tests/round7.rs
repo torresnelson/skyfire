@@ -268,7 +268,7 @@ fn call_color(game: &Game, layout: &Layout, over: bool) -> Option<Rgb> {
 #[test]
 fn a_tap_in_the_moat_nudges() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let mut game = chip_up(over);
             game.take_sounds();
             let target = game.heat_target_at(&layout);

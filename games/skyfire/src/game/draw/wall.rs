@@ -19,6 +19,9 @@ use crate::game::hub::{
 };
 use crate::game::lanes;
 use crate::palette::scene_ramps;
+use board::BRIEF_GOAL_X;
+
+pub(crate) mod board;
 use crate::sprites::hibit_scene::{
     CHART_ICON, DAILY_ICON, GOAL_FLAG, LOG_ICON, MEDAL_DISC, MEDAL_ICON, SETUP_ICON, WIN_MARK,
 };
@@ -196,6 +199,9 @@ impl Game {
             return self.draw_panel(canvas, layout, open);
         }
         let wall = &layout.hangar;
+        if let Some(board) = &wall.launch_board {
+            return self.draw_launch_board(canvas, layout, board);
+        }
         let area = whole(layout);
         self.draw_wall(canvas, area);
         self.draw_door(canvas, wall, area);
@@ -341,7 +347,12 @@ impl Game {
     fn draw_goal(&self, canvas: &mut Canvas, layout: &Layout) {
         let wall = &layout.hangar;
         let area = whole(layout);
-        let cx = layout.size.0 / 2;
+        // On the launch board the goal is the brief's, centred on its
+        // left part (the splits are on its right).
+        let cx = wall
+            .launch_board
+            .as_ref()
+            .map_or(layout.size.0 / 2, |board| board.brief.x + BRIEF_GOAL_X);
         let line = |canvas: &mut Canvas, text: &str, top: i32, colour: Rgb| {
             outlined(canvas, text, (cx, top + 7), colour, master::BLACK, 2, area);
         };
@@ -745,6 +756,69 @@ impl Game {
             // The plates take the deck's place: no fighter waits on it.
             return self.draw_saved_rail(canvas, layout, saved);
         }
+        self.draw_deck(canvas, layout, !self.hub.locked);
+        // LAUNCH, gold after a stray tap; shut (a grey edge, a dim
+        // word) on a heat not yet open.
+        let plate_rect = wall.launch;
+        draw_box(canvas, plate_rect, None);
+        let nudged = self.nudged() && !self.hub.locked;
+        if nudged {
+            canvas.outline(plate_rect, GOLD, 1);
+        } else if self.hub.locked {
+            canvas.outline(plate_rect, master::GREY, 1);
+        }
+        let ink = match (nudged, self.hub.locked) {
+            (true, _) => GOLD,
+            (false, true) => DIM,
+            (false, false) => WHITE,
+        };
+        self.draw_launch_words(canvas, layout, ink);
+    }
+
+    /// LAUNCH's words on its plate: with the help level (round sixteen,
+    /// 2.3) under it while ships come shielded.
+    fn draw_launch_words(&self, canvas: &mut Canvas, layout: &Layout, ink: Rgb) {
+        let wall = &layout.hangar;
+        let area = whole(layout);
+        let plate_rect = wall.launch;
+        let (px, py) = center(plate_rect);
+        let ships = self.help_level();
+        if ships > 0 && !self.hub.locked {
+            centered(canvas, "LAUNCH", (px, py - 5), ink, 3);
+            let help = assist::shielded_line(ships);
+            centered(canvas, &help, (px, py + 14), master::SKY, Small::Label);
+        } else {
+            centered(canvas, "LAUNCH", (px, py), ink, 3);
+        }
+        if self.hub.focus == Focus::Launch {
+            focus_ring(canvas, plate_rect);
+        }
+        // The call to start: on the first launch its own; later always
+        // there (round eleven, D1), blinking white, gold after a stray
+        // tap; none on a heat not yet open. The board says it in its
+        // brief.
+        if wall.launch_board.is_some() {
+            return;
+        }
+        let nudged = self.nudged() && !self.hub.locked;
+        let call = match (self.first_launch(), nudged) {
+            (true, false) => self.call_color().map(|c| (CALL_FIRST, c)),
+            (true, true) => Some((CALL_FIRST, GOLD)),
+            (false, true) => Some((CALL_LATER, GOLD)),
+            (false, false) if self.hub.locked => None,
+            (false, false) => self.call_color().map(|c| (CALL_LATER, c)),
+        };
+        if let Some((text, colour)) = call {
+            let text = super::retro8::cabinet::call(text);
+            outlined(canvas, &text, wall.call, colour, master::BLACK, 2, area);
+        }
+    }
+
+    /// The deck with the win marks and the fighter idling on it
+    /// (`flame`: lit, or cold on a heat not yet open).
+    fn draw_deck(&self, canvas: &mut Canvas, layout: &Layout, flame: bool) {
+        let wall = &layout.hangar;
+        let area = whole(layout);
         let deck = wall.deck;
         fill(
             canvas,
@@ -784,51 +858,8 @@ impl Game {
         let (fx, fy) = wall.fighter;
         // The hi-bit fighter shown big (two fine px a symbol); on a heat
         // not yet open it is cold: no flame.
-        let flame = (!self.hub.locked).then_some(((self.steps / 8) % 2) as usize);
+        let flame = flame.then_some(((self.steps / 8) % 2) as usize);
         scene::fighter(canvas, (fx - 16, fy - 16), (2, Some((4, 6)), flame), area);
-        // LAUNCH, gold after a stray tap; shut (a grey edge, a dim
-        // word) on a heat not yet open.
-        let plate_rect = wall.launch;
-        draw_box(canvas, plate_rect, None);
-        let nudged = self.nudged() && !self.hub.locked;
-        if nudged {
-            canvas.outline(plate_rect, GOLD, 1);
-        } else if self.hub.locked {
-            canvas.outline(plate_rect, master::GREY, 1);
-        }
-        let ink = match (nudged, self.hub.locked) {
-            (true, _) => GOLD,
-            (false, true) => DIM,
-            (false, false) => WHITE,
-        };
-        let (px, py) = center(plate_rect);
-        let ships = self.help_level();
-        if ships > 0 && !self.hub.locked {
-            // The help level on the launch itself (round sixteen, 2.3):
-            // this launch, and the next ships, come shielded.
-            centered(canvas, "LAUNCH", (px, py - 5), ink, 3);
-            let help = assist::shielded_line(ships);
-            centered(canvas, &help, (px, py + 14), master::SKY, Small::Label);
-        } else {
-            centered(canvas, "LAUNCH", (px, py), ink, 3);
-        }
-        if self.hub.focus == Focus::Launch {
-            focus_ring(canvas, plate_rect);
-        }
-        // The call to start: on the first launch its own; later always
-        // there (round eleven, D1), blinking white, gold after a stray
-        // tap; none on a heat not yet open.
-        let call = match (self.first_launch(), nudged) {
-            (true, false) => self.call_color().map(|c| (CALL_FIRST, c)),
-            (true, true) => Some((CALL_FIRST, GOLD)),
-            (false, true) => Some((CALL_LATER, GOLD)),
-            (false, false) if self.hub.locked => None,
-            (false, false) => self.call_color().map(|c| (CALL_LATER, c)),
-        };
-        if let Some((text, colour)) = call {
-            let text = super::retro8::cabinet::call(text);
-            outlined(canvas, &text, wall.call, colour, master::BLACK, 2, area);
-        }
     }
 
     /// The saved run's mode, when it is not the one picked on the chip

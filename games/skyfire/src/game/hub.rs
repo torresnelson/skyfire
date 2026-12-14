@@ -27,6 +27,9 @@ pub const CAPTION_STEPS: u64 = 120;
 /// Under the chip on a heat not yet open: the condition is the pinned
 /// goal's, said once (round twelve, F1).
 pub const LOCKED_LINE: &str = "NOT OPEN YET";
+/// The HEAT card's condition while no heat is open (a win: FIRST
+/// LIGHT after zone 2, at NORMAL).
+pub const HEAT_SHUT: [&str; 2] = ["CLEAR ZONE 2", "AT NORMAL"];
 /// A NEW tag blinks on two thirds of this period (1.5 Hz).
 pub const NEW_PERIOD: u64 = 40;
 /// Round the game over's HANGAR plate, this far on every side, a tap
@@ -87,6 +90,88 @@ pub struct HangarLayout {
     /// Text scale inside a bay and for its condition (1 upright).
     pub small: i32,
     pub panel: PanelLayout,
+    /// The desktop's launch board (`2026-12-14-main-menu-options.md`,
+    /// option C): run cards in place of the bays and the chip, the
+    /// records as tabs. `None` on phones, which keep the wall.
+    pub launch_board: Option<LaunchBoard>,
+}
+
+/// The ways to fly on the launch board, left to right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Card {
+    Cadet,
+    Normal,
+    /// One card for the heats: Up and Down (or its arrows) pick 1 to 3.
+    Heat,
+    Daily,
+    /// A run from a typed code: opens the seed entry.
+    Code,
+}
+
+impl Card {
+    pub const ALL: [Card; 5] = [
+        Card::Cadet,
+        Card::Normal,
+        Card::Heat,
+        Card::Daily,
+        Card::Code,
+    ];
+
+    /// Its name on the card.
+    pub fn name(self) -> &'static str {
+        match self {
+            Card::Cadet => "CADET",
+            Card::Normal => "NORMAL",
+            Card::Heat => "HEAT",
+            Card::Daily => "DAILY",
+            Card::Code => "CODE",
+        }
+    }
+
+    /// Its place on the board.
+    pub fn index(self) -> usize {
+        Card::ALL.iter().position(|&c| c == self).unwrap_or(0)
+    }
+}
+
+/// The record tabs along the launch board's foot, keys 1 to 5.
+pub const TABS: [Station; 5] = [
+    Station::Log,
+    Station::Medals,
+    Station::Armory,
+    Station::Chart,
+    Station::Setup,
+];
+
+/// Where the launch board's own pieces sit (canvas px); the door, the
+/// FLY, RESUME and NEW RUN plates, the fighter, the deck, SOUND and FULL
+/// are the `HangarLayout`'s.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaunchBoard {
+    /// The run cards, in `Card::ALL` order.
+    pub cards: [Rect; 5],
+    /// The HEAT card's arrows: a click steps the heat, never flies.
+    pub heat_arrows: [Rect; 2],
+    /// The strip that tells the card under the cursor in full.
+    pub brief: Rect,
+    /// The launch bay: the fighter and FLY, or RESUME and NEW RUN.
+    pub bay: Rect,
+    /// The record tabs, in `TABS` order.
+    pub tabs: [Rect; 5],
+    /// The pilot's record, left of the door.
+    pub pilot: Rect,
+}
+
+impl LaunchBoard {
+    /// The card at `pos`, if any.
+    pub fn card_at(&self, pos: (i32, i32)) -> Option<usize> {
+        self.cards.iter().position(|&r| full_hit(r, pos))
+    }
+
+    /// The tab at `pos`, if any.
+    pub fn tab_at(&self, pos: (i32, i32)) -> Option<usize> {
+        self.tabs.iter().position(|&r| full_hit(r, pos))
+    }
 }
 
 /// Where a station panel's pieces sit.
@@ -140,6 +225,7 @@ pub fn portrait_hangar() -> HangarLayout {
             action: Rect::new(132, 446, 116, 48),
             pips_y: 436,
         },
+        launch_board: None,
     }
 }
 
@@ -177,34 +263,65 @@ pub fn landscape_hangar() -> HangarLayout {
             action: Rect::new(408, 280, 144, 48),
             pips_y: 288,
         },
+        launch_board: None,
     }
 }
 
-/// In the desktop cabinet, on the 640 x 336 canvas: the sideways
-/// arrangement spread to the wider wall (bays 202 px wide, the door
-/// and the rail band centred on it), everything 8 px or more from the
-/// canvas's edges.
+/// In the desktop cabinet, on the 640 x 336 canvas: the launch board
+/// (`plans/claude/ui/2026-12-14-main-menu-options.md`, option C). Five
+/// run cards across the middle (118 x 132), the brief and the launch bay
+/// under them, the record tabs along the foot (118 x 26); the door in
+/// the middle of the top, the pilot's record left of it, SOUND and FULL
+/// right. `bays` are where each station answers: its tab, DAILY its
+/// card.
 pub fn desktop_hangar() -> HangarLayout {
-    let (w, h) = (202, 66);
-    let bay = |i: i32| Rect::new(8 + (i % 3) * (w + 9), 90 + (i / 3) * (h + 8), w, h);
+    let card = |i: i32| Rect::new(9 + i * 126, 56, 118, 132);
+    let tab = |i: i32| Rect::new(9 + i * 126, 304, 118, 26);
+    let heat = card(2);
+    let board = LaunchBoard {
+        cards: [card(0), card(1), card(2), card(3), card(4)],
+        heat_arrows: [
+            Rect::new(heat.x + 2, heat.y + 38, 22, 24),
+            Rect::new(heat.x + heat.w - 24, heat.y + 38, 22, 24),
+        ],
+        brief: Rect::new(8, 196, 448, 100),
+        bay: Rect::new(464, 196, 168, 100),
+        tabs: [tab(0), tab(1), tab(2), tab(3), tab(4)],
+        pilot: Rect::new(8, 6, 212, 40),
+    };
+    let tab_of = |station: Station| {
+        let at = TABS.iter().position(|&s| s == station).unwrap_or(0);
+        board.tabs[at]
+    };
     HangarLayout {
         portrait: false,
         door: Rect::new(236, 6, 168, 40),
-        goal_y: 52,
-        bays: [bay(0), bay(1), bay(2), bay(3), bay(4), bay(5)],
-        board: Rect::new(8, 90, 624, 142),
+        // The goal's lines: in the brief, centred on its left part.
+        goal_y: 206,
+        bays: [
+            tab_of(Station::Medals),
+            tab_of(Station::Log),
+            tab_of(Station::Armory),
+            tab_of(Station::Chart),
+            board.cards[Card::Daily.index()],
+            tab_of(Station::Setup),
+        ],
+        // The first launch's BRIEFING, where the brief and the tabs go.
+        board: Rect::new(8, 194, 448, 104),
         fit_board: true,
-        chip: Rect::new(32, 254, 140, 32),
-        best_at: (102, 302),
-        band: Rect::new(208, 240, 432, 96),
-        fighter: (316, 264),
-        deck: Rect::new(268, 290, 96, 8),
-        launch: Rect::new(456, 250, 168, 48),
-        resume: Rect::new(440, 250, 184, 48),
-        fresh: Rect::new(240, 250, 184, 48),
-        call: (424, 318),
-        sound: Rect::new(592, 4, 44, 44),
-        full: Rect::new(4, 4, 44, 44),
+        // No chip: the cards pick the mode. Off the canvas, so no click
+        // ever lands on it.
+        chip: Rect::new(-200, -200, 0, 0),
+        best_at: (-200, -200),
+        band: board.bay,
+        fighter: (548, 218),
+        deck: Rect::new(500, 233, 96, 8),
+        launch: Rect::new(472, 248, 152, 44),
+        resume: Rect::new(472, 248, 152, 44),
+        fresh: Rect::new(472, 208, 152, 30),
+        call: (232, 283),
+        sound: Rect::new(420, 6, 104, 40),
+        full: Rect::new(532, 6, 100, 40),
         small: 2,
         panel: PanelLayout {
             head: Rect::new(10, 10, 620, 30),
@@ -213,6 +330,7 @@ pub fn desktop_hangar() -> HangarLayout {
             action: Rect::new(488, 280, 144, 48),
             pips_y: 288,
         },
+        launch_board: Some(board),
     }
 }
 
@@ -333,6 +451,14 @@ pub struct Hub {
     /// While an input is handled: what was armed before it (any key or
     /// press disarms; the same start again confirms).
     confirming: Option<Fresh>,
+    /// The launch board's cursor: the card (`Card::ALL`) that FLY and
+    /// Space fly.
+    pub card: usize,
+    /// The heat the HEAT card shows (1 to the heats open).
+    pub heat: u32,
+    /// A shut card clicked or flown and the step: its condition turns
+    /// gold for `MOAT_NUDGE_STEPS`.
+    pub shut_tap: Option<(usize, u64)>,
 }
 
 /// A LOG row: a mode open (its record slot) or the next locked heat.
@@ -394,14 +520,272 @@ impl Game {
             self.saving = true;
         }
         queue.truncate((LIGHT_MAX_STEPS / LIGHT_STEPS) as usize);
+        // The board's cursor on the card of the mode picked.
+        let card = match (self.cadet, self.heat) {
+            (true, _) => Card::Cadet,
+            (false, 0) => Card::Normal,
+            (false, _) => Card::Heat,
+        };
+        let heat = if self.heat > 0 {
+            self.heat
+        } else {
+            self.progress.heat.max(1)
+        };
         self.hub = Hub {
             focus: Focus::Launch,
             column: 1,
             entered: self.steps,
             queue,
             locked: false,
+            card: card.index(),
+            heat,
             ..Hub::default()
         };
+    }
+
+    /// Whether `layout` shows the launch board (the desktop) rather than
+    /// the wall.
+    pub fn on_board(layout: &Layout) -> bool {
+        layout.hangar.launch_board.is_some()
+    }
+
+    /// The card under the board's cursor: DAILY, CODE or a shut HEAT
+    /// where the cursor was put, else the card of the mode picked (so
+    /// the cursor and what flies never disagree).
+    pub fn board_card(&self) -> Card {
+        let put = Card::ALL[self.hub.card.min(Card::ALL.len() - 1)];
+        match put {
+            Card::Daily | Card::Code => put,
+            Card::Heat if self.progress.heat == 0 => put,
+            _ => match (self.cadet, self.heat) {
+                (true, _) => Card::Cadet,
+                (false, 0) => Card::Normal,
+                (false, _) => Card::Heat,
+            },
+        }
+    }
+
+    /// How a run card looks: HEAT shut until a heat opens (NEW while one
+    /// is new), DAILY as its bay; the others always lit (CODE included:
+    /// the seed entry is always open).
+    pub fn card_light(&self, card: Card) -> Light {
+        let progress = &self.progress;
+        match card {
+            Card::Heat if progress.heat == 0 => match hangar::light(progress, Part::Heat(1)) {
+                Light::Shut { mark, .. } => Light::Shut {
+                    why: HEAT_SHUT,
+                    mark,
+                },
+                other => other,
+            },
+            Card::Heat => {
+                let new = (1..=progress.heat)
+                    .any(|heat| hangar::light(progress, Part::Heat(heat)) == Light::New);
+                if new { Light::New } else { Light::Lit }
+            }
+            Card::Daily => hangar::bay(progress, Station::Daily),
+            Card::Cadet | Card::Normal | Card::Code => Light::Lit,
+        }
+    }
+
+    /// Put the board's cursor on card `index`; a mode card picks its
+    /// mode (its best and goal come in), as the chip did.
+    pub(super) fn point_card(&mut self, index: usize) {
+        let index = index.min(Card::ALL.len() - 1);
+        self.hub.card = index;
+        self.hub.focus = Focus::Launch;
+        self.hub.locked = false;
+        match Card::ALL[index] {
+            Card::Cadet if !self.cadet => self.pick_mode(true, 0),
+            Card::Normal if self.cadet || self.heat != 0 => self.pick_mode(false, 0),
+            Card::Heat if self.progress.heat > 0 => {
+                let heat = self.hub.heat.clamp(1, self.progress.heat);
+                if self.cadet || self.heat != heat {
+                    self.pick_mode(false, heat);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Step the HEAT card's heat by `step`, round the heats open.
+    fn step_card_heat(&mut self, step: i32) {
+        let open = self.progress.heat as i32;
+        if open == 0 {
+            return;
+        }
+        let at = self.hub.heat.clamp(1, open as u32) as i32 - 1;
+        self.hub.heat = ((at + step).rem_euclid(open) + 1) as u32;
+        self.point_card(Card::Heat.index());
+        self.sounds.push("open");
+    }
+
+    /// Fly card `index`: a mode card launches at its mode, DAILY flies
+    /// the day's route, CODE opens the seed entry; a shut card only
+    /// answers (its condition turns gold, the `nudge` blip). With a run
+    /// saved, a new run asks `DROP SAVED RUN?` first.
+    pub(super) fn fly_card(&mut self, index: usize) {
+        let card = Card::ALL[index.min(Card::ALL.len() - 1)];
+        if matches!(self.card_light(card), Light::Shut { .. }) {
+            self.hub.shut_tap = Some((index, self.steps));
+            self.nudge_launch();
+            return;
+        }
+        match card {
+            Card::Cadet | Card::Normal | Card::Heat => {
+                if self.board_card().index() != index {
+                    self.point_card(index);
+                }
+                self.launch();
+            }
+            Card::Daily => {
+                if self.fresh_start(Fresh::Daily) {
+                    hangar::see(&mut self.progress, hangar::parts(Station::Daily));
+                    self.saving = true;
+                    self.fly_daily();
+                }
+            }
+            Card::Code => {
+                self.open_bay(Station::Setup.index());
+                if self.hub.open.is_some() {
+                    let last = self.typed_code.map(|code| code.text());
+                    self.hub.entry = Some(Entry::with(&last.unwrap_or_default()));
+                }
+            }
+        }
+    }
+
+    /// A key on the launch board.
+    fn board_key(&mut self, key: Key) -> Option<Outcome> {
+        let first = self.first_launch();
+        let saved = self.resume_offer().is_some();
+        let card = self.board_card().index();
+        let last = Card::ALL.len() - 1;
+        let tab_of = |i: usize| TABS.iter().position(|s| s.index() == i);
+        match (key, self.hub.focus) {
+            // 1 to 5: the record tabs (none on a first launch).
+            (Key::Type(c @ '1'..='5'), _) if !first => {
+                let at = c as usize - '1' as usize;
+                self.open_bay(TABS[at].index());
+            }
+            (Key::Pause, _) | (Key::Fire | Key::Start, Focus::Launch) if saved => {
+                self.resume_saved();
+            }
+            (Key::Pause, _) | (Key::Fire | Key::Start, Focus::Launch | Focus::Fresh) => {
+                self.fly_card(card);
+            }
+            (Key::Left, Focus::Launch | Focus::Fresh) => self.point_card(card.saturating_sub(1)),
+            (Key::Right, Focus::Launch | Focus::Fresh) => self.point_card((card + 1).min(last)),
+            (Key::Up, Focus::Launch) if card == Card::Heat.index() && self.progress.heat > 1 => {
+                self.step_card_heat(1);
+            }
+            (Key::Down, Focus::Launch) if card == Card::Heat.index() && self.progress.heat > 1 => {
+                self.step_card_heat(-1);
+            }
+            (Key::Up, Focus::Launch) if saved => self.hub.focus = Focus::Fresh,
+            (Key::Down | Key::Escape | Key::Back, Focus::Fresh) => self.hub.focus = Focus::Launch,
+            (Key::Down, Focus::Launch) if !first => {
+                self.hub.focus = Focus::Bay(TABS[card.min(TABS.len() - 1)].index());
+            }
+            (Key::Fire | Key::Start, Focus::Bay(i)) => self.open_bay(i),
+            (Key::Left | Key::Right, Focus::Bay(i)) => {
+                let at = tab_of(i).unwrap_or(0);
+                let to = if key == Key::Left {
+                    at.saturating_sub(1)
+                } else {
+                    (at + 1).min(TABS.len() - 1)
+                };
+                self.hub.focus = Focus::Bay(TABS[to].index());
+            }
+            (Key::Up | Key::Escape | Key::Back, Focus::Bay(_)) => self.hub.focus = Focus::Launch,
+            // Esc on the cards: the desktop quits, the browser stays.
+            (Key::Escape, _) => return None,
+            (Key::Up | Key::Down, _) => {}
+            (Key::Back | Key::Bomb | Key::Active | Key::Hangar | Key::Type(_), _) => {}
+            _ => return None,
+        }
+        Some(self.outcome())
+    }
+
+    /// The pointer moved over the launch board: over a card it moves the
+    /// cursor there (a mode card picks its mode), over a tab or a plate
+    /// it takes the focus. It never flies or opens anything.
+    fn board_hover(&mut self, pos: (i32, i32), layout: &Layout) {
+        let (Some(board), wall) = (layout.hangar.launch_board.as_ref(), &layout.hangar) else {
+            return;
+        };
+        if let Some(i) = board.card_at(pos) {
+            if self.board_card().index() != i || self.hub.focus != Focus::Launch {
+                self.point_card(i);
+            }
+        } else if let Some(k) = board.tab_at(pos).filter(|_| !self.first_launch()) {
+            self.hub.focus = Focus::Bay(TABS[k].index());
+        } else if self.resume_offer().is_some() && full_hit(wall.fresh, pos) {
+            self.hub.focus = Focus::Fresh;
+        } else if full_hit(wall.launch, pos) {
+            self.hub.focus = Focus::Launch;
+        }
+    }
+
+    /// Whether a press at `pos` lands on a card or a plate of the board
+    /// (what a press during the light-up still acts on).
+    fn board_target(&self, pos: (i32, i32), layout: &Layout) -> bool {
+        let wall = &layout.hangar;
+        let Some(board) = wall.launch_board.as_ref() else {
+            return false;
+        };
+        board.card_at(pos).is_some()
+            || full_hit(wall.launch, pos)
+            || (self.resume_offer().is_some() && full_hit(wall.fresh, pos))
+    }
+
+    /// A click on the launch board.
+    fn board_press(&mut self, pos: (i32, i32), layout: &Layout) {
+        let wall = &layout.hangar;
+        let Some(board) = wall.launch_board.as_ref() else {
+            return;
+        };
+        self.hub.rattle = None;
+        if self.fullscreen && full_hit(wall.full, pos) {
+            self.full_asked = true;
+            return;
+        }
+        if full_hit(wall.sound, pos) {
+            return self.toggle_sound();
+        }
+        let saved = self.resume_offer().is_some();
+        if saved && full_hit(wall.resume, pos) {
+            return self.resume_saved();
+        }
+        if saved && full_hit(wall.fresh, pos) {
+            self.hub.focus = Focus::Fresh;
+            return self.fly_card(self.board_card().index());
+        }
+        if full_hit(wall.launch, pos) {
+            self.hub.focus = Focus::Launch;
+            return self.fly_card(self.board_card().index());
+        }
+        let heat_open = self.progress.heat > 0;
+        for (k, &arrow) in board.heat_arrows.iter().enumerate() {
+            if heat_open && full_hit(arrow, pos) {
+                return self.step_card_heat(if k == 0 { -1 } else { 1 });
+            }
+        }
+        if let Some(i) = board.card_at(pos) {
+            // The cursor goes there first (as a hover would): a shut
+            // card's brief then says how it opens.
+            self.point_card(i);
+            return self.fly_card(i);
+        }
+        if self.first_launch() {
+            // As on the wall: a first launch's click anywhere else flies
+            // the card under the cursor (NORMAL), there are no tabs yet.
+            return self.fly_card(self.board_card().index());
+        }
+        if let Some(k) = board.tab_at(pos) {
+            return self.open_bay(TABS[k].index());
+        }
+        self.nudge_launch();
     }
 
     /// The lamp lighting up now and its age in steps, while the light-up
@@ -504,6 +888,17 @@ impl Game {
         let heard = self.sounds.len();
         let outcome = if let Event::Press { pos, .. } = event
             && self.hub.open.is_none()
+            && Self::on_board(layout)
+        {
+            // The board: a card or a plate acts at once (a card says
+            // what it does before it is clicked); a tab, maybe lighting,
+            // only skips.
+            if self.board_target(pos, layout) {
+                self.board_press(pos, layout);
+            }
+            Some(self.outcome())
+        } else if let Event::Press { pos, .. } = event
+            && self.hub.open.is_none()
         {
             // The rail can only mean "launch": a tap there launches at
             // once, as a key does (round twelve, D2 A).
@@ -537,6 +932,7 @@ impl Game {
     fn hangar_act(&mut self, event: Event, layout: &Layout) -> Option<Outcome> {
         match event {
             Event::Key(key) if self.hub.open.is_some() => self.panel_key(key, layout),
+            Event::Key(key) if Self::on_board(layout) => self.board_key(key),
             Event::Key(key) => self.wall_key(key),
             Event::Press {
                 id: PointerId::MouseRight,
@@ -544,6 +940,10 @@ impl Game {
             } => Some(Outcome::Continue),
             Event::Press { pos, id } if self.hub.entry.is_some() => {
                 self.entry_press(id, pos, layout);
+                Some(self.outcome())
+            }
+            Event::Press { pos, .. } if self.hub.open.is_none() && Self::on_board(layout) => {
+                self.board_press(pos, layout);
                 Some(self.outcome())
             }
             Event::Press { pos, .. } => {
@@ -563,8 +963,14 @@ impl Game {
                 }
                 Some(Outcome::Continue)
             }
-            // The hangar has no hover look.
-            Event::Hover { .. } => Some(Outcome::Continue),
+            // The launch board answers the pointer (the wall has no hover
+            // look).
+            Event::Hover { pos } => {
+                if self.hub.open.is_none() && Self::on_board(layout) {
+                    self.board_hover(pos, layout);
+                }
+                Some(Outcome::Continue)
+            }
         }
     }
 

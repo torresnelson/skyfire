@@ -2234,6 +2234,9 @@ pub(crate) fn screenshot_set(save: &dyn Fn(&str, &Canvas)) {
         screens::round_six_shots(&shot, &save, &layout);
         cadet::round_six_shots(&shot);
         hub::hangar_shots(&shot);
+        if layout.hangar.launch_board.is_some() {
+            board::board_shots(&shot, &layout);
+        }
         cadet::round_seven_shots(&shot);
         round7::round_seven_shots(&shot);
         round13::round13_shots(&shot);
@@ -3041,7 +3044,7 @@ fn heat_is_offered_only_once_unlocked() {
         (2, 2 * skyfire_core::HEAT_STEP)
     );
     assert_eq!(game.progress.pick, 2, "remembered");
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut ready = veteran(Game::new(false, 1, 0));
         ready.progress.heat = 1;
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
@@ -3229,6 +3232,7 @@ fn a_medal_finished_by_the_last_crash_still_counts() {
 }
 
 mod banners;
+mod board;
 mod cabinet;
 mod cadet;
 mod chart;
@@ -5308,7 +5312,7 @@ fn the_mode_chip_cycles_cadet_normal_and_open_heats() {
         ["< HEAT 1 >", "< HEAT 2 >", "< CADET >", "< NORMAL >"]
     );
     // A tap on the chip steps like right, in both layouts.
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut game = game_on_ready();
         let chip = center(game.heat_chip_at(&layout));
         press(&mut game, &layout, FINGER, chip);
@@ -5320,7 +5324,7 @@ fn the_mode_chip_cycles_cadet_normal_and_open_heats() {
 
 #[test]
 fn one_tap_still_starts() {
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let mut game = game_on_ready();
         press(&mut game, &layout, FINGER, layout.to_canvas((120.0, 280.0)));
         assert_eq!(game.phase, Phase::Playing, "{:?}", layout.size);
@@ -5468,7 +5472,7 @@ fn the_cadet_line_shows_with_the_chip() {
     // While the chip shows CADET the tagline says what CADET does.
     assert!(CADET_LINE.len() <= 17, "{CADET_LINE}");
     assert!(sandbox_ui::pixel::text::drawable(CADET_LINE));
-    for layout in [landscape(), portrait(), desktop()] {
+    for layout in [landscape(), portrait()] {
         let says = |game: &Game, text: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             let log = draw::log::record(|| game.draw(&mut canvas, &layout));
@@ -5563,7 +5567,7 @@ fn tap_chip(game: &mut Game, layout: &Layout, pos: (i32, i32)) -> (String, bool)
 #[test]
 fn the_mode_chip_steps_back_on_its_left_half() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let mut game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (_, y) = center(chip);
@@ -5583,7 +5587,7 @@ fn the_mode_chip_steps_back_on_its_left_half() {
 #[test]
 fn the_mode_chip_steps_forward_on_its_right_half() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let mut game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (_, y) = center(chip);
@@ -5603,7 +5607,7 @@ fn the_mode_chip_steps_forward_on_its_right_half() {
 fn a_tap_beside_the_mode_chip_does_not_start_a_run() {
     let (sx, sy) = CHIP_SLOP;
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let game = chip_up(over);
             let chip = game.heat_chip_at(&layout);
             let (mx, my) = center(chip);
@@ -5653,7 +5657,7 @@ fn the_mode_chips_are_thumb_targets_sideways() {
 #[test]
 fn the_chip_slop_covers_no_button() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             let target = chip_up(over).heat_target_at(&layout);
             // The game over's buttons, or the hangar's corners and rail.
             let rects: Vec<Rect> = if over {
@@ -5685,7 +5689,7 @@ fn the_chip_slop_covers_no_button() {
 #[test]
 fn the_half_tapped_flashes_for_a_moment() {
     for over in [false, true] {
-        for layout in [landscape(), portrait(), desktop()] {
+        for layout in [landscape(), portrait()] {
             for left in [true, false] {
                 let mut game = chip_up(over);
                 let chip = game.heat_chip_at(&layout);
