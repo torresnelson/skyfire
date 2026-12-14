@@ -2134,9 +2134,10 @@ impl Game {
         Some(word_rect(&text, Size::Scale(scale), at))
     }
 
-    /// The QUICK line: dashed across the field in a fight (dim below it,
-    /// warm above it, where kills can be QUICK and the gauge drains at
-    /// the plain rate), and small gold ticks on both edges.
+    /// The QUICK line: dashed across the field in a fight once its rules
+    /// hold (`Field::quick_line_live`; dim below it, warm above it, where
+    /// kills can be QUICK and the gauge drains at the plain rate), and
+    /// small gold ticks on both edges.
     fn draw_quick_line(&self, canvas: &mut Canvas, layout: &Layout) {
         if self.phase == Phase::Ready {
             return;
@@ -2145,7 +2146,8 @@ impl Game {
         let (_, y) = layout.to_canvas((0.0, QUICK_LINE));
         // Dashed across the field while the chain can run (waves, the
         // warning, the boss): faint below, warm while the ship is above.
-        if matches!(self.field.leg, Leg::Waves | Leg::Warning(_) | Leg::Boss) {
+        let fight = matches!(self.field.leg, Leg::Waves | Leg::Warning(_) | Leg::Boss);
+        if fight && self.field.quick_line_live() {
             let color = if self.field.ship.y > QUICK_LINE {
                 master::NIGHT
             } else {
@@ -2172,8 +2174,8 @@ impl Game {
             lean: self.lean,
             flame: ((self.steps / 3) % 2) as usize,
             // The flame burns gold while the ship is high enough for
-            // QUICK.
-            quick: ship.y <= QUICK_LINE,
+            // QUICK (once its rules hold).
+            quick: ship.y <= QUICK_LINE && self.field.quick_line_live(),
             shield: ship.shield,
             // After a respawn the guard rim pulses (1.5 a second); the
             // ship never blinks out.

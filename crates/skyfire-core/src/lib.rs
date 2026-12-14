@@ -888,6 +888,11 @@ pub const QUICK_LINE: f32 = 200.0;
 /// gauge drains this many steps a step: hanging back costs, as its
 /// 75-step window becomes 38, under a typical wave gap (40 to 90).
 pub const CHAIN_LOW_DRAIN: u32 = 2;
+/// The `QUICK_LINE`'s rules (QUICK kills, `CHAIN_LOW_DRAIN`) hold from
+/// this run leg: the run's first leg teaches the gun before height pays
+/// and hanging back costs (review 2026-12-13: most of zone 1's lost
+/// ships were darts rammed high under a column, by a one-shot gun).
+pub const QUICK_FROM_STAGE: u32 = 2;
 /// In CADET, in a lull (a sector's waves with no enemy on screen) with
 /// the ship at or above `QUICK_LINE`, the chain's gauge drains on this
 /// share of steps (numerator, denominator): CADET's lulls are about
@@ -5685,7 +5690,8 @@ impl Field {
     /// ship in play at or above `QUICK_LINE`, not a minion nor a
     /// follower.
     fn quick(&self, enemy: &Enemy) -> bool {
-        !enemy.minion
+        self.quick_line_live()
+            && !enemy.minion
             && !enemy.follower
             && enemy.age < QUICK_AGE
             && self.ship.in_play()
@@ -5748,10 +5754,17 @@ impl Field {
         }
     }
 
+    /// Whether the `QUICK_LINE`'s rules hold now: from run leg
+    /// [`QUICK_FROM_STAGE`].
+    pub fn quick_line_live(&self) -> bool {
+        self.stage >= QUICK_FROM_STAGE
+    }
+
     /// Steps the chain's gauge loses a step while it drains: one, or
-    /// `CHAIN_LOW_DRAIN` with the ship below `QUICK_LINE`.
+    /// `CHAIN_LOW_DRAIN` with the ship below `QUICK_LINE` once its rules
+    /// hold ([`Field::quick_line_live`]).
     pub fn chain_drain(&self) -> u32 {
-        if self.ship.y > QUICK_LINE {
+        if self.ship.y > QUICK_LINE && self.quick_line_live() {
             CHAIN_LOW_DRAIN
         } else {
             1

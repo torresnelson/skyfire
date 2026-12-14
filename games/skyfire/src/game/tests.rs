@@ -4073,6 +4073,8 @@ fn every_music_name_is_distinct() {
 fn flame_colours(y: f32) -> Vec<Rgb> {
     let layout = landscape();
     let mut game = playing();
+    // Where the QUICK line's rules hold.
+    game.field.stage = skyfire_core::QUICK_FROM_STAGE;
     game.banners.live = None;
     game.field.ship.y = y;
     let mut canvas = Canvas::new(layout.size.0, layout.size.1);
@@ -4256,6 +4258,8 @@ fn the_quick_line_crosses_the_field() {
     use sandbox_ui::pixel::palette::{BROWN, NIGHT};
     for layout in [landscape(), portrait()] {
         let mut game = playing();
+        // Where the QUICK line's rules hold.
+        game.field.stage = skyfire_core::QUICK_FROM_STAGE;
         game.banners.live = None;
         game.field.leg = Leg::Waves;
         let width = layout.field_rect().w as usize;
@@ -4287,6 +4291,8 @@ fn the_quick_line_lights_above_it() {
     use sandbox_ui::pixel::palette::{BROWN, NIGHT};
     let layout = landscape();
     let mut game = playing();
+    // Where the QUICK line's rules hold.
+    game.field.stage = skyfire_core::QUICK_FROM_STAGE;
     game.banners.live = None;
     game.field.ship.y = skyfire_core::QUICK_LINE + 20.0;
     let low = quick_row(&game, &layout, &[NIGHT, BROWN]);
@@ -4307,6 +4313,8 @@ fn the_gauge_burns_below_the_line() {
         canvas.get(area.x + 2, area.y + area.h - 1)
     };
     let mut game = playing();
+    // Where the QUICK line's rules hold.
+    game.field.stage = skyfire_core::QUICK_FROM_STAGE;
     game.banners.live = None;
     game.field.chain.links = 12;
     game.field.chain.gauge = skyfire_core::CHAIN_STEPS;
@@ -5733,4 +5741,23 @@ fn the_leave_label_never_covers_the_ship() {
         }
         assert!(sides.0 > 0 && sides.1 > 0, "both sides: {sides:?}");
     }
+}
+
+/// Review 2026-12-13: on the run's first leg, where the QUICK line pays
+/// nothing, its dashes are not drawn and the flame never turns gold; the
+/// edge ticks still mark where it will be.
+#[test]
+fn the_quick_line_waits_for_the_second_leg() {
+    use sandbox_ui::pixel::palette::{BROWN, NIGHT};
+    let layout = landscape();
+    let mut game = playing();
+    game.banners.live = None;
+    assert!(!game.field.quick_line_live());
+    for y in [skyfire_core::QUICK_LINE, skyfire_core::QUICK_LINE + 20.0] {
+        game.field.ship.y = y;
+        assert_eq!(quick_row(&game, &layout, &[NIGHT, BROWN]), [0, 0], "{y}");
+    }
+    game.field.stage = skyfire_core::QUICK_FROM_STAGE;
+    let lit = quick_row(&game, &layout, &[NIGHT, BROWN]);
+    assert!(lit[0] > 50, "{lit:?}");
 }
