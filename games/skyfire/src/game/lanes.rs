@@ -1,51 +1,170 @@
-//! Where the lane map and the gate stand on the field (round fifteen,
-//! `plans/claude/ui/skyfire-round15.md`). The map is read bottom to top
-//! like the flight: leg A at the foot, the zone boss at the top and the
-//! gate above it; a lane is a column. The next leg's nodes are plates,
-//! the touch targets; the gate's boons are rows, BANK and DIVE two
-//! cards. Everything here is in field pixels (the field is 240 x 320),
-//! so the screens draw the same in both layouts and at any render scale.
+//! Where the route chart and the gate stand (round fifteen,
+//! `plans/claude/ui/skyfire-round15.md`; the chart is option A of
+//! `plans/claude/ui/2026-12-13-lane-map-options.md`).
+//!
+//! The route chart takes the whole canvas between legs. On a wide canvas
+//! (the cabinet and a phone held sideways) legs run left to right and
+//! lanes are rows; upright, legs run bottom to top like the flight and
+//! lanes are columns. Every node is a card (its name, danger and what it
+//! pays), the zone boss closes the chart, and SHIP and NEXT strips sit
+//! under it. Chart places are canvas pixels, from the layout's size.
+//!
+//! The gate's boons are rows, BANK and DIVE two cards, in field pixels
+//! (the field is 240 x 320), so the gate draws the same in every layout.
 
 use super::{Game, Layout};
 use sandbox_ui::Rect;
 use skyfire_core::Tint;
-use skyfire_core::route::{LANES, ZONE_LEGS};
+use skyfire_core::route::{LANES, MIDDLE, ZONE_LEGS};
 
-/// The panel the map and the gate draw in: the field down to the foot's
-/// status row (scrap and gun, field y 306 on), black, so the links never
-/// read against a busy starfield.
+/// The panel the gate draws in: the field down to the foot's status row
+/// (scrap and gun, field y 306 on), black, so nothing reads against a
+/// busy starfield.
 pub const PANEL: (i32, i32, i32, i32) = (4, 4, 232, 302);
-/// Each lane's centre (left, middle, right).
-pub const LANE_X: [i32; LANES] = [44, 120, 196];
-/// Each leg's row centre, A first (at the foot) to D (the boss).
-pub const LEG_Y: [i32; ZONE_LEGS as usize] = [254, 190, 126, 62];
-/// A choice's plate: an icon at scale 2 (32 px) over its name at scale
-/// 1. 97 x 79 CSS px upright, 74 x 60 sideways; 12 px between plates.
-pub const PLATE: (i32, i32) = (64, 52);
-/// Any other node: its icon at scale 1 in a frame this big.
-pub const NODE_BOX: i32 = 24;
-/// The gate line (its number, a rung's name) at the map's top.
-pub const GATE_LINE_Y: i32 = 22;
-/// The foot: the cursor's name and danger, then the help.
-pub const FOOT_Y: [i32; 2] = [276, 294];
 
-/// The centre of the node at `leg` (1 is A) in `lane`.
-pub fn node_center(leg: u32, lane: usize) -> (i32, i32) {
-    let row = (leg.clamp(1, ZONE_LEGS) - 1) as usize;
-    (LANE_X[lane.min(LANES - 1)], LEG_Y[row])
+/// The route chart's shape: legs left to right on a wide canvas, bottom
+/// to top on an upright one.
+pub fn chart_wide(layout: &Layout) -> bool {
+    layout.size.0 > layout.size.1
 }
 
-/// The plate of a choice at `leg` in `lane`.
-pub fn plate(leg: u32, lane: usize) -> Rect {
-    let (x, y) = node_center(leg, lane);
-    let (w, h) = PLATE;
-    Rect::new(x - w / 2, y - h / 2, w, h)
+/// The chart's panel: the whole canvas but a 2 px margin.
+pub fn chart_panel(layout: &Layout) -> Rect {
+    let (w, h) = layout.size;
+    Rect::new(2, 2, w - 4, h - 4)
 }
 
-/// The small frame of any other node.
-pub fn node_box(leg: u32, lane: usize) -> Rect {
-    let (x, y) = node_center(leg, lane);
-    Rect::new(x - NODE_BOX / 2, y - NODE_BOX / 2, NODE_BOX, NODE_BOX)
+/// Wide chart: the margin each side, the gap between leg columns (the
+/// links run in it), the first card row's top, a card's height and the
+/// gap between rows.
+pub const WIDE_MARGIN: i32 = 12;
+pub const WIDE_GAP: i32 = 24;
+pub const WIDE_TOP: i32 = 38;
+pub const WIDE_CARD_H: i32 = 56;
+pub const WIDE_ROW_GAP: i32 = 8;
+/// The strips under the wide chart: their top and height; SHIP's width.
+pub const WIDE_STRIP_Y: i32 = 228;
+pub const WIDE_STRIP_H: i32 = 98;
+pub const WIDE_SHIP_W: i32 = 172;
+/// The header's text row (zone, gate, multiplier) and, wide, the leg
+/// names' row over the columns.
+pub const HEADER_Y: i32 = 10;
+pub const LEG_NAME_Y: i32 = 28;
+
+/// Upright chart: the first column's left, a card's size and the gap
+/// between columns (three columns fill the canvas's width), each leg's
+/// card top (A, B, C), the boss card, the strips and the help's centre
+/// row. A card is 116 x 94 CSS px on a 390 px wide phone, 9 apart.
+pub const TALL_X: i32 = 8;
+pub const TALL_CARD: (i32, i32) = (76, 62);
+pub const TALL_GAP: i32 = 6;
+pub const TALL_ROW_Y: [i32; 3] = [276, 206, 136];
+pub const TALL_BOSS: (i32, i32, i32, i32) = (48, 28, 160, 100);
+pub const TALL_NEXT: (i32, i32, i32, i32) = (8, 350, 240, 72);
+pub const TALL_SHIP: (i32, i32, i32, i32) = (8, 432, 240, 38);
+pub const TALL_HELP_Y: i32 = 486;
+
+/// A wide chart's card width: four leg columns (A, B, C and the boss)
+/// with `WIDE_GAP` between, inside `WIDE_MARGIN`. 116 px on the
+/// sideways phone (560), 136 in the cabinet (640).
+pub fn wide_card_w(layout: &Layout) -> i32 {
+    (layout.size.0 - 2 * WIDE_MARGIN - 3 * WIDE_GAP) / 4
+}
+
+/// The left of leg column `leg` (1 is A, 4 the boss) on a wide chart.
+fn wide_col_x(layout: &Layout, leg: u32) -> i32 {
+    let k = leg.clamp(1, ZONE_LEGS) as i32 - 1;
+    WIDE_MARGIN + k * (wide_card_w(layout) + WIDE_GAP)
+}
+
+/// The card of the node at `leg` (1 is A) in `lane`, canvas px; leg D's
+/// is the boss card ([`chart_boss`]).
+pub fn chart_card(layout: &Layout, leg: u32, lane: usize) -> Rect {
+    let lane = lane.min(LANES - 1);
+    if leg >= ZONE_LEGS {
+        return chart_boss(layout);
+    }
+    let leg = leg.max(1);
+    if chart_wide(layout) {
+        let y = WIDE_TOP + lane as i32 * (WIDE_CARD_H + WIDE_ROW_GAP);
+        Rect::new(wide_col_x(layout, leg), y, wide_card_w(layout), WIDE_CARD_H)
+    } else {
+        let (w, h) = TALL_CARD;
+        let x = TALL_X + lane as i32 * (w + TALL_GAP);
+        Rect::new(x, TALL_ROW_Y[leg as usize - 1], w, h)
+    }
+}
+
+/// The zone boss's card: the last column of a wide chart, all three
+/// rows tall; the top of an upright one.
+pub fn chart_boss(layout: &Layout) -> Rect {
+    if chart_wide(layout) {
+        let x = wide_col_x(layout, ZONE_LEGS);
+        let rows = LANES as i32;
+        let h = rows * WIDE_CARD_H + (rows - 1) * WIDE_ROW_GAP;
+        Rect::new(x, WIDE_TOP, wide_card_w(layout), h)
+    } else {
+        let (x, y, w, h) = TALL_BOSS;
+        Rect::new(x, y, w, h)
+    }
+}
+
+/// Where a link from the card of `leg` in `lane` to the next leg's card
+/// in `to` leaves and arrives (canvas px): from the right edge to the
+/// left edge when wide, from the top to the foot upright. Legs A and D
+/// stand in the middle lane; a link into the boss arrives level with
+/// its leg C card (wide) or under its lane (upright).
+pub fn link_ends(layout: &Layout, leg: u32, lane: usize, to: usize) -> ((i32, i32), (i32, i32)) {
+    let lane = if leg == 1 { MIDDLE } else { lane };
+    let a = chart_card(layout, leg, lane);
+    let b = chart_card(layout, leg + 1, to);
+    let into_boss = leg + 1 >= ZONE_LEGS;
+    if chart_wide(layout) {
+        let from = (a.x + a.w, a.y + a.h / 2);
+        let y = if into_boss { from.1 } else { b.y + b.h / 2 };
+        (from, (b.x - 1, y))
+    } else {
+        let from = (a.x + a.w / 2, a.y - 1);
+        let x = if into_boss {
+            from.0.clamp(b.x + 8, b.x + b.w - 9)
+        } else {
+            b.x + b.w / 2
+        };
+        (from, (x, b.y + b.h))
+    }
+}
+
+/// The SHIP strip under the chart.
+pub fn chart_ship(layout: &Layout) -> Rect {
+    if chart_wide(layout) {
+        Rect::new(WIDE_MARGIN, WIDE_STRIP_Y, WIDE_SHIP_W, WIDE_STRIP_H)
+    } else {
+        let (x, y, w, h) = TALL_SHIP;
+        Rect::new(x, y, w, h)
+    }
+}
+
+/// The NEXT strip: the stop under the cursor in full.
+pub fn chart_next(layout: &Layout) -> Rect {
+    if chart_wide(layout) {
+        let x = WIDE_MARGIN + WIDE_SHIP_W + 8;
+        let w = layout.size.0 - WIDE_MARGIN - x;
+        Rect::new(x, WIDE_STRIP_Y, w, WIDE_STRIP_H)
+    } else {
+        let (x, y, w, h) = TALL_NEXT;
+        Rect::new(x, y, w, h)
+    }
+}
+
+/// The chart's help line's centre: in the NEXT strip's foot when wide,
+/// at the canvas's foot upright.
+pub fn chart_help(layout: &Layout) -> (i32, i32) {
+    if chart_wide(layout) {
+        let next = chart_next(layout);
+        (next.x + next.w / 2, next.y + next.h - 16)
+    } else {
+        (layout.size.0 / 2, TALL_HELP_Y)
+    }
 }
 
 /// The panel in field pixels.
@@ -138,17 +257,6 @@ pub fn zone_leg(zone: u32, leg: u32) -> String {
 pub fn run_leg(stage: u32) -> String {
     zone_leg(skyfire_core::zone_of(stage), skyfire_core::leg_of(stage))
 }
-
-/// The boss challenge beacon (round sixteen phase 4, 2.7), on the map:
-/// the champion mark in a beacon plate's top left corner; over the
-/// zone boss the mark and `CHAMPION` (dim while it only may come,
-/// bright once the beacon is lit or the cursor is on it); and, while a
-/// beacon is a choice, the reward line in the help's place.
-///
-/// The mark's plate's offset from a beacon plate's top left.
-pub const BEACON_MARK_IN: (i32, i32) = (4, 4);
-/// The champion line over the zone boss's icon: its centre row.
-pub const CHAMPION_ROW_Y: i32 = LEG_Y[ZONE_LEGS as usize - 1] - 16 - 7;
 
 impl Game {
     /// The boss challenge beacon is lit this zone: its boss comes as a

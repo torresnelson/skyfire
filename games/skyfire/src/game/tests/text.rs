@@ -82,6 +82,8 @@ pub(super) fn screens() -> Vec<(String, Game)> {
     }
     add("tally", tally);
     add("route", on_route());
+    add("route-deep", super::chart::busy());
+    add("route-deep-c", super::chart::busy_c());
     let mut salvage = playing();
     salvage.field.leg = Leg::Clear(1);
     salvage.step(NOTHING);

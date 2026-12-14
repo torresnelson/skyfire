@@ -244,14 +244,15 @@ fn a_tap_on_the_words_flies_again() {
 // A tap in the moat nudges (R10).
 
 /// The screen's call to start: on the title, or on the game over box,
-/// in the layout's words (CLICK in the cabinet).
-fn call(over: bool, layout: &Layout) -> String {
+/// in the words of `game`'s last input on `layout` (CLICK in the
+/// cabinet until a finger taps).
+fn call(game: &Game, over: bool, layout: &Layout) -> String {
     let text = if over {
         "TAP TO FLY AGAIN"
     } else {
         "TAP OR PRESS SPACE"
     };
-    crate::game::draw::retro8::cabinet::call_for(text, layout.cabinet).into_owned()
+    crate::game::draw::retro8::cabinet::call_for(text, game.click_words(layout)).into_owned()
 }
 
 /// The colour the call to start is said in now, if it shows.
@@ -260,7 +261,7 @@ fn call_color(game: &Game, layout: &Layout, over: bool) -> Option<Rgb> {
     let log = draw::log::record(|| game.draw(&mut canvas, layout));
     log.said
         .iter()
-        .find(|l| l.text == call(over, layout))
+        .find(|l| l.text == call(game, over, layout))
         .map(|l| l.color)
 }
 

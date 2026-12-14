@@ -4,7 +4,7 @@
 
 use super::*;
 
-use crate::game::draw::map::{BANK_WORDS, DIVE_WORDS, MAP_HELP, STAKES, Stop, TAKE_ONE};
+use crate::game::draw::map::{BANK_WORDS, DIVE_WORDS, STAKES, Stop, TAKE_ONE};
 use crate::game::lanes;
 use skyfire_core::ROUTE_WAIT;
 use skyfire_core::route::{LANES, MIDDLE, Map, ZONE_LEGS};
@@ -124,50 +124,53 @@ fn the_code_has_one_name() {
 }
 
 #[test]
-fn every_map_node_and_plate_stays_in_the_panel() {
-    assert_eq!(lanes::LANE_X.len(), LANES);
-    assert_eq!(lanes::LEG_Y.len(), ZONE_LEGS as usize);
-    let panel = lanes::panel();
-    for leg in 1..=ZONE_LEGS {
-        for lane in 0..LANES {
-            assert!(within(panel, lanes::plate(leg, lane)), "plate {leg} {lane}");
-            assert!(within(panel, lanes::node_box(leg, lane)));
-        }
-    }
-    for leg in 2..ZONE_LEGS {
-        // Plates of one leg keep 8 px apart.
-        for lane in 1..LANES {
-            let (a, b) = (lanes::plate(leg, lane - 1), lanes::plate(leg, lane));
-            assert!(b.x - (a.x + a.w) >= 8, "gap at leg {leg}");
-        }
-        // A choice's plate never covers the legs either side of it.
-        for lane in 0..LANES {
-            let plate = lanes::plate(leg, lane);
-            for other in 0..LANES {
-                assert!(!overlap(plate, lanes::node_box(leg - 1, other)));
-                assert!(!overlap(plate, lanes::node_box(leg + 1, other)));
+fn every_chart_card_stays_in_the_panel_and_apart() {
+    for layout in [desktop(), landscape(), portrait()] {
+        let panel = lanes::chart_panel(&layout);
+        let inner = Rect::new(panel.x + 3, panel.y + 3, panel.w - 6, panel.h - 6);
+        let boss = lanes::chart_boss(&layout);
+        let strips = [lanes::chart_ship(&layout), lanes::chart_next(&layout)];
+        let mut cards = vec![boss];
+        for leg in 1..ZONE_LEGS {
+            for lane in 0..LANES {
+                cards.push(lanes::chart_card(&layout, leg, lane));
             }
         }
+        for (i, &a) in cards.iter().enumerate() {
+            assert!(within(inner, a), "{:?}: {a:?}", layout.size);
+            for &b in &cards[i + 1..] {
+                // Cards keep 6 px apart (a link or a thumb between).
+                let grown = Rect::new(a.x - 6, a.y - 6, a.w + 12, a.h + 12);
+                assert!(!overlap(grown, b), "{:?}: {a:?} {b:?}", layout.size);
+            }
+            for &strip in &strips {
+                assert!(!overlap(a, strip), "{a:?} on {strip:?}");
+            }
+        }
+        for strip in strips {
+            assert!(within(inner, strip), "{strip:?}");
+        }
+        assert!(!overlap(strips[0], strips[1]));
     }
-    // Leg C's plates stay under the boss's name, the foot under leg A.
-    let name_foot = lanes::LEG_Y[3] + 27 + 7;
-    for lane in 0..LANES {
-        assert!(lanes::plate(3, lane).y > name_foot);
-    }
-    assert!(lanes::node_box(1, MIDDLE).y + lanes::NODE_BOX < lanes::FOOT_Y[0] - 7);
 }
 
 #[test]
 fn map_and_gate_targets_are_thumb_sized_on_a_phone() {
     for layout in [portrait(), landscape()] {
         let k = css(&layout);
-        let (w, h) = lanes::PLATE;
-        assert!(
-            w as f32 * k >= 48.0 && h as f32 * k >= 48.0,
-            "{w}x{h} at {k}"
-        );
-        let gap = (lanes::LANE_X[1] - lanes::LANE_X[0] - w) as f32 * k;
-        assert!(gap >= 8.0, "{gap}");
+        for leg in 2..ZONE_LEGS {
+            for lane in 0..LANES {
+                let card = lanes::chart_card(&layout, leg, lane);
+                let (w, h) = (card.w as f32 * k, card.h as f32 * k);
+                assert!(w >= 48.0 && h >= 48.0, "{w}x{h} at {k}");
+                if lane > 0 {
+                    // Neighbouring choices 8 CSS px or more apart.
+                    let before = lanes::chart_card(&layout, leg, lane - 1);
+                    let gap = (card.x - (before.x + before.w)).max(card.y - (before.y + before.h));
+                    assert!(gap as f32 * k >= 8.0, "{gap} at {k}");
+                }
+            }
+        }
         for i in 0..3 {
             assert!(lanes::boon_row(i).h as f32 * k >= 48.0);
         }
@@ -185,8 +188,8 @@ fn map_and_gate_targets_are_thumb_sized_on_a_phone() {
 }
 
 #[test]
-fn a_tap_on_each_plate_picks_its_lane_in_both_layouts() {
-    for layout in [portrait(), landscape()] {
+fn a_tap_on_each_card_picks_its_lane_in_every_layout() {
+    for layout in [desktop(), portrait(), landscape()] {
         for seed in 0..30 {
             for zone in [1, 2, 7] {
                 let game = on_map(seed, zone, 1, MIDDLE);
@@ -194,17 +197,15 @@ fn a_tap_on_each_plate_picks_its_lane_in_both_layouts() {
                 assert!(choices.len() >= 2, "seed {seed}");
                 for &(lane, node) in &choices {
                     let mut game = on_map(seed, zone, 1, MIDDLE);
-                    let plate = lanes::on_canvas(lanes::plate(2, lane), &layout);
-                    tap(&mut game, &layout, plate);
+                    tap(&mut game, &layout, lanes::chart_card(&layout, 2, lane));
                     assert_eq!(game.field.next_node, Some(node), "seed {seed} lane {lane}");
                     assert!(matches!(game.field.leg, Leg::Clear(_)));
                 }
-                // And after leg B, each linked C plate.
+                // And after leg B, each linked C card.
                 let game = on_map_c(seed, zone);
                 for &(lane, node) in &game.field.choices() {
                     let mut game = on_map_c(seed, zone);
-                    let plate = lanes::on_canvas(lanes::plate(3, lane), &layout);
-                    tap(&mut game, &layout, plate);
+                    tap(&mut game, &layout, lanes::chart_card(&layout, 3, lane));
                     assert_eq!(
                         game.field.next_node,
                         Some(node),
@@ -213,6 +214,22 @@ fn a_tap_on_each_plate_picks_its_lane_in_both_layouts() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_tap_off_the_cards_picks_nothing_and_flies_nothing() {
+    for layout in [desktop(), portrait(), landscape()] {
+        let mut game = on_map(3, 1, 1, MIDDLE);
+        // Where PAUSE, ACTIVE and BOMB stand in play: not drawn here.
+        for button in layout.buttons.clone() {
+            tap(&mut game, &layout, button.rect);
+        }
+        tap(&mut game, &layout, lanes::chart_ship(&layout));
+        assert_eq!(game.field.next_node, None);
+        assert_eq!(game.phase, Phase::Playing);
+        assert!(!game.bomb_queued && !game.active_queued);
+        assert!(game.drags.is_empty());
     }
 }
 
@@ -228,6 +245,11 @@ fn keys_walk_the_choices_left_to_right_and_fire_picks() {
         assert_eq!(game.cursor_lane(), Some(choices.last().unwrap().0));
         key(&mut game, Key::Left);
         assert_eq!(game.route_cursor, choices.len() - 2);
+        // Up and down walk them too (the wide chart's column).
+        key(&mut game, Key::Down);
+        assert_eq!(game.route_cursor, choices.len() - 1);
+        key(&mut game, Key::Up);
+        assert_eq!(game.route_cursor, choices.len() - 2);
         key(&mut game, Key::Fire);
         assert_eq!(game.field.next_node, Some(choices[choices.len() - 2].1));
     }
@@ -235,15 +257,15 @@ fn keys_walk_the_choices_left_to_right_and_fire_picks() {
 
 #[test]
 fn the_second_half_of_a_double_tap_picks_nothing_more() {
-    for layout in [portrait(), landscape()] {
+    for layout in [desktop(), portrait(), landscape()] {
         let mut game = on_map(3, 1, 1, MIDDLE);
         let lane = game.field.choices()[0].0;
-        let plate = lanes::on_canvas(lanes::plate(2, lane), &layout);
-        tap(&mut game, &layout, plate);
+        let card = lanes::chart_card(&layout, 2, lane);
+        tap(&mut game, &layout, card);
         let picked = (game.field.next_node, game.field.leg);
         assert!(picked.0.is_some());
         game.steps += 4;
-        tap(&mut game, &layout, plate);
+        tap(&mut game, &layout, card);
         assert_eq!((game.field.next_node, game.field.leg), picked);
     }
 }
@@ -282,20 +304,25 @@ fn the_map_shows_flown_choice_ahead_and_cut_stops() {
 
 #[test]
 fn the_map_says_the_gate_the_zone_and_the_cursors_stop() {
-    for layout in [portrait(), landscape()] {
+    for layout in [desktop(), portrait(), landscape()] {
         let game = on_map(5, 2, 1, MIDDLE);
         let log = drawn(&game, &layout);
-        assert!(says(&log, "GATE 2 FIRST LIGHT"), "{:?}", log.said);
+        // Wide, the header names the gate and its rung; upright the
+        // rung stands on the boss card.
+        if lanes::chart_wide(&layout) {
+            assert!(says(&log, "GATE 2 FIRST LIGHT"), "{:?}", log.said);
+        } else {
+            assert!(says(&log, "GATE 2") && says(&log, "FIRST LIGHT"));
+        }
         assert!(says(&log, "ZONE 2"));
         assert!(says(&log, "X1.25"));
-        assert!(says(&log, MAP_HELP));
+        assert!(says(&log, game.map_help(&layout)));
         let (_, node) = game.field.choices()[0];
         assert!(says(&log, node.name()));
-        // Every word of the map inside the field.
+        // Every word of the chart inside its panel.
+        let panel = lanes::chart_panel(&layout);
         for line in &log.said {
-            if overlap(layout.field_rect(), line.rect) {
-                assert!(within(layout.field_rect(), line.rect), "{line:?}");
-            }
+            assert!(within(panel, line.rect), "{line:?}");
         }
         let game = on_map(5, 3, 1, MIDDLE);
         assert!(says(&drawn(&game, &layout), "GATE 3"));

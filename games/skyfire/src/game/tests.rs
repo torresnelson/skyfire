@@ -1155,13 +1155,16 @@ fn every_route_node_has_its_own_icon_colours_and_a_line_that_fits() {
             assert_ne!(node_icon(*a), node_icon(*b), "{a:?} and {b:?}");
             assert_ne!(palette::node(*a), palette::node(*b), "{a:?} and {b:?}");
         }
-        // The name at scale 1 inside a map plate, and at scale 2 with
-        // its hint across the map's foot (round fifteen).
+        // The name at scale 2 on a wide chart's card (the sideways
+        // phone's, the narrowest), at scale 1 on an upright one, and at
+        // scale 2 with its hint across the gate's panel.
         for text in [a.name(), node_hint(*a), "DANGER 10"] {
             assert!(sandbox_ui::pixel::text::drawable(text), "{text}");
         }
-        let plate = crate::game::lanes::PLATE.0 - 8;
-        assert!(pixelfont::text_size(a.name(), 1).0 <= plate, "{a:?}");
+        let wide = crate::game::lanes::wide_card_w(&landscape()) - 12;
+        assert!(pixelfont::text_size(a.name(), 2).0 <= wide, "{a:?}");
+        let tall = crate::game::lanes::TALL_CARD.0 - 8;
+        assert!(pixelfont::text_size(a.name(), 1).0 <= tall, "{a:?}");
         let foot =
             pixelfont::text_size(a.name(), 2).0 + 12 + pixelfont::text_size(node_hint(*a), 2).0;
         assert!(foot <= crate::game::lanes::PANEL.2 - 12, "{a:?}");
@@ -3228,6 +3231,7 @@ fn a_medal_finished_by_the_last_crash_still_counts() {
 mod banners;
 mod cabinet;
 mod cadet;
+mod chart;
 mod hibit_bosses;
 mod hibit_cast;
 mod hibit_field;

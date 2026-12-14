@@ -1,12 +1,13 @@
-//! Drawing the lane map and the gate (round fifteen,
-//! `plans/claude/ui/skyfire-round15.md`): the zone read bottom to top,
-//! the next leg's plates, what each opens; the gate's boons, then BANK
-//! and DIVE with the stakes in words. Places are in `game::lanes`.
+//! The lane map's state and the gate (round fifteen,
+//! `plans/claude/ui/skyfire-round15.md`): which stops are flown, a
+//! choice, ahead or cut, how each link is drawn (the route chart draws
+//! them: `draw::chart`); the gate's boons, then BANK and DIVE with the
+//! stakes in words. Places are in `game::lanes`.
 
 use super::*;
 use crate::game::lanes::{
-    self, BOON_CALL_Y, FOOT_Y, FRACTURE_CALL_Y, FRACTURE_MUL_Y, GATE_LINE_Y, GATE_NOTE_Y,
-    GATE_TITLE_Y, HELP_Y, LEG_Y, NEXT_RUNG_Y, RUNG_Y, STAKES_Y, TOOK_Y, on_canvas,
+    self, BOON_CALL_Y, FRACTURE_CALL_Y, FRACTURE_MUL_Y, GATE_NOTE_Y, GATE_TITLE_Y, HELP_Y,
+    NEXT_RUNG_Y, RUNG_Y, STAKES_Y, TOOK_Y, on_canvas,
 };
 use skyfire_core::Tint;
 use skyfire_core::route::{LANES, MIDDLE, Node, ZONE_LEGS};
@@ -27,7 +28,8 @@ pub enum Link {
 }
 
 impl Link {
-    fn look(self) -> (i32, Rgb) {
+    /// Its width (px) and colour.
+    pub fn look(self) -> (i32, Rgb) {
         match self {
             Link::Off => (1, master::DUSK),
             Link::Open => (2, master::SILVER),
@@ -50,19 +52,14 @@ pub enum Stop {
     Cut,
 }
 
-/// The legend under the map, for the cursor's stop: its name, then the
-/// danger for a fight or what it holds for a dock.
-pub fn stop_words(node: Node, danger: u32) -> (String, String) {
-    let right = if node.fights() {
-        format!("DANGER {danger}")
-    } else {
-        node_hint(node).to_string()
-    };
-    (node.name().to_string(), right)
-}
-
-/// The map's help line.
-pub const MAP_HELP: &str = "TAP A LIT STOP";
+/// The chart's help line by the input in use: a finger, a mouse (hover
+/// shows a stop in NEXT, a click flies it), or keys (the arrows walk
+/// the choices, fire flies the one shown); upright the shorter forms.
+pub const MAP_HELP: &str = "TAP A STOP TO GO";
+pub const MAP_MOUSE: &str = "POINT TO SEE, CLICK TO GO";
+pub const MAP_MOUSE_TALL: &str = "CLICK A STOP TO GO";
+pub const MAP_KEYS: &str = "ARROWS: PICK  FIRE: GO";
+pub const MAP_KEYS_TALL: &str = "ARROWS, FIRE: GO";
 
 /// What a beacon holds, where a stop's hint is asked for.
 pub const BEACON_HINT: &str = "CHAMPION";
@@ -209,6 +206,7 @@ impl Game {
     }
 
     /// The lane of the beacon on offer as a choice now, if one is.
+    #[cfg(test)]
     pub fn beacon_choice(&self) -> Option<usize> {
         self.field
             .choices()
@@ -250,224 +248,6 @@ impl Game {
         choices
             .get(self.route_cursor.min(choices.len().saturating_sub(1)))
             .map(|&(lane, _)| lane)
-    }
-
-    /// The lane map over the field (`Leg::Route`).
-    pub(super) fn draw_map(&self, canvas: &mut Canvas, layout: &Layout) {
-        let Leg::Route(shown) = self.field.leg else {
-            return;
-        };
-        let field = &self.field;
-        let map = &field.map;
-        let area = layout.field_rect();
-        let open = shown >= ROUTE_WAIT;
-        let at = field.zone_leg();
-        let stops = self.stops();
-        let cursor = self.cursor_lane();
-        let (fx, fy) = layout.field;
-        draw_box(canvas, on_canvas(lanes::panel(), layout), None);
-        // The gate this zone ends at, and its rung.
-        let zone = field.zone();
-        let (gate, color) = match Rung::at(zone) {
-            Some(rung) => (format!("GATE {zone} {}", rung.label()), master::ORCHID),
-            None => (format!("GATE {zone}"), WHITE),
-        };
-        let size = fit(&gate, lanes::PANEL.2 - 8, Small::Overflow);
-        centered(canvas, &gate, (fx + 120, fy + GATE_LINE_Y), color, size);
-        // Links under the nodes.
-        for leg in 1..ZONE_LEGS {
-            for from in 0..LANES {
-                for to in 0..LANES {
-                    if !map.links[leg as usize - 1][from][to] {
-                        continue;
-                    }
-                    let look = self.link(leg, from, to, &stops, cursor);
-                    let a = lanes::node_center(leg, from);
-                    let b = lanes::node_center(leg + 1, to);
-                    // A link to the zone boss stops under its name.
-                    let top = if leg + 1 == ZONE_LEGS {
-                        let name = self.map_boss_name(layout);
-                        name.y + name.h + LINK_CLEAR
-                    } else {
-                        area.y
-                    };
-                    let clip = Rect::new(area.x, top, area.w, area.y + area.h - top);
-                    draw_link(
-                        canvas,
-                        (fx + a.0, fy + a.1),
-                        (fx + b.0, fy + b.1),
-                        look,
-                        clip,
-                    );
-                }
-            }
-        }
-        // The nodes.
-        for leg in 1..=ZONE_LEGS {
-            for (lane, &stop) in stops[leg as usize - 1].iter().enumerate() {
-                let (Some(node), Some(stop)) = (map.node(leg, lane), stop) else {
-                    continue;
-                };
-                if node == Node::Boss {
-                    let champion = self.map_champion(&stops, cursor);
-                    self.draw_map_boss(canvas, layout, champion);
-                    continue;
-                }
-                match stop {
-                    Stop::Choice => {
-                        let lit = open && cursor == Some(lane);
-                        self.draw_plate(canvas, layout, (leg, lane), node, open, lit);
-                    }
-                    _ => draw_node(canvas, layout, (leg, lane), node, stop),
-                }
-            }
-        }
-        // The ship on the node it flew.
-        let (x, y) = lanes::node_center(at, field.lane);
-        scene::fighter(canvas, (fx + x - 8, fy + y - 8), (1, None, None), area);
-        // Zone and multiplier either side of leg A.
-        let row = fy + LEG_Y[0] - 7;
-        label(canvas, &format!("ZONE {zone}"), (fx + 10, row), GOLD, 2);
-        let mul = self.field.multiplier_label();
-        label_right(canvas, &mul, (fx + 230, row), GREEN, 2);
-        // The cursor's stop in words, and the help.
-        let (bright, plain) = if open { (GOLD, WHITE) } else { (DIM, DIM) };
-        if let Some(lane) = cursor
-            && let Some(node) = map.node(at + 1, lane)
-        {
-            let d = field.shown_base_for(field.stage + 1, node);
-            let (name, right) = stop_words(node, d);
-            let y = fy + FOOT_Y[0] - 7;
-            label(canvas, &name, (fx + 10, y), bright, 2);
-            let color = match (open, node.fights()) {
-                (true, true) => danger_color(d),
-                _ => plain,
-            };
-            label_right(canvas, &right, (fx + 230, y), color, 2);
-        }
-        if self.beacon_choice().is_some() {
-            // The beacon's reward, led by its mark: the risk is the
-            // crowned boss at the top, the pay is here.
-            let (w, h) = text15::size_on(canvas, BEACON_REWARD);
-            let (mw, mh) = plate::MARK_SIZE;
-            let left = fx + 120 - (mw + BEACON_MARK_GAP + w) / 2;
-            let y = fy + FOOT_Y[1];
-            let mark = (self.map_tint(), 1, !open);
-            plate::draw_champion_mark(canvas, (left, y - mh / 2), mark, area);
-            let color = if open { GOLD } else { DIM };
-            let at = (left + mw + BEACON_MARK_GAP, y - h / 2);
-            text15::label(canvas, BEACON_REWARD, at, color, area);
-        } else {
-            centered(
-                canvas,
-                &super::retro8::cabinet::call(MAP_HELP),
-                (fx + 120, fy + FOOT_Y[1]),
-                DIM,
-                2,
-            );
-        }
-    }
-
-    /// A choice's plate: its icon at scale 2 over its name; a fight's
-    /// danger in its corner; the cursor's outlined gold, blinking.
-    fn draw_plate(
-        &self,
-        canvas: &mut Canvas,
-        layout: &Layout,
-        (leg, lane): (u32, usize),
-        node: Node,
-        open: bool,
-        lit: bool,
-    ) {
-        let area = layout.field_rect();
-        let rect = on_canvas(lanes::plate(leg, lane), layout);
-        draw_box(canvas, rect, None);
-        if lit && (self.steps / 12) % 4 != 3 {
-            canvas.outline(rect, GOLD, 2);
-        }
-        let (x, _) = center(rect);
-        // The hi-bit icon at two fine px a symbol: 32 field px.
-        let at = (x - 16, rect.y + 4);
-        if open {
-            scene::art_at(
-                canvas,
-                node_icon(node),
-                at,
-                (&palette::node(node), 2, true),
-                area,
-            );
-        } else {
-            scene::silhouette(canvas, node_icon(node), at, (master::SLATE, 2), area);
-        }
-        if node == Node::Beacon {
-            // The champion mark: the same as over the boss it lights.
-            let (dx, dy) = lanes::BEACON_MARK_IN;
-            let mark = (self.map_tint(), 1, !open);
-            plate::draw_champion_mark(canvas, (rect.x + dx, rect.y + dy), mark, area);
-        }
-        let color = if open { WHITE } else { DIM };
-        centered(
-            canvas,
-            node.name(),
-            (x, rect.y + rect.h - 9),
-            color,
-            Small::MapNode,
-        );
-        if node.fights() {
-            let d = self.field.shown_base_for(self.field.stage + 1, node);
-            let color = if open { danger_color(d) } else { DIM };
-            label_right(
-                canvas,
-                &d.to_string(),
-                (rect.x + rect.w - 5, rect.y + 5),
-                color,
-                Small::MapNode,
-            );
-        }
-    }
-
-    /// The zone boss at the map's top: the final's icon, its name under;
-    /// a champion's mark and `CHAMPION` over it.
-    fn draw_map_boss(&self, canvas: &mut Canvas, layout: &Layout, champion: Option<Champion>) {
-        let area = layout.field_rect();
-        let (x, y) = lanes::node_center(ZONE_LEGS, MIDDLE);
-        let (x, y) = (layout.field.0 + x, layout.field.1 + y);
-        if let Some(champion) = champion {
-            let dim = champion == Champion::May;
-            let word = plate::CHAMPION_WORD;
-            let (w, h) = text15::size_on(canvas, word);
-            let (mw, mh) = plate::MARK_SIZE;
-            let left = x - (mw + BEACON_MARK_GAP + w) / 2;
-            let row = layout.field.1 + lanes::CHAMPION_ROW_Y;
-            plate::draw_champion_mark(
-                canvas,
-                (left, row - mh / 2),
-                (self.map_tint(), 1, dim),
-                area,
-            );
-            let color = if dim { DIM } else { master::SALMON };
-            let at = (left + mw + BEACON_MARK_GAP, row - h / 2);
-            text15::label(canvas, word, at, color, area);
-        }
-        let inks = palette::node(Node::Boss);
-        scene::art_at(
-            canvas,
-            node_icon(Node::Boss),
-            (x - 16, y - 16),
-            (&inks, 2, true),
-            area,
-        );
-        let name = self.field.map.boss.label(self.field.zone());
-        centered(canvas, name, (x, y + BOSS_NAME_BELOW), master::ORCHID, 2);
-    }
-
-    /// The zone boss's name under its icon on the map (canvas px): the
-    /// links from leg C stop under it.
-    pub fn map_boss_name(&self, layout: &Layout) -> Rect {
-        let (x, y) = lanes::node_center(ZONE_LEGS, MIDDLE);
-        let name = self.field.map.boss.label(self.field.zone());
-        let at = (layout.field.0 + x, layout.field.1 + y + BOSS_NAME_BELOW);
-        word_rect(name, 2, at)
     }
 
     /// The gate (`Leg::Gate`): the boon first, then BANK or DIVE.
@@ -527,7 +307,7 @@ impl Game {
             for (i, boon) in gate.boons.iter().enumerate() {
                 let rect = on_canvas(lanes::boon_row(i), layout);
                 draw_box(canvas, rect, None);
-                if i == self.gate_cursor && (self.steps / 12) % 4 != 3 {
+                if i == self.gate_cursor {
                     canvas.outline(rect, GOLD, 2);
                 }
                 let (x, y) = center(rect);
@@ -556,7 +336,7 @@ impl Game {
         for (i, lines) in self.choice_lines().into_iter().enumerate() {
             let rect = on_canvas(lanes::choice_card(i), layout);
             draw_box(canvas, rect, None);
-            if armed && i == self.gate_cursor && (self.steps / 12) % 4 != 3 {
+            if armed && i == self.gate_cursor {
                 canvas.outline(rect, GOLD, 2);
             }
             let (x, _) = center(rect);
@@ -683,7 +463,6 @@ impl Game {
         let middle = fx + 120;
         let area = layout.field_rect();
         let armed = self.gate_armed();
-        let blink = (self.steps / 12) % 4 != 3;
         let row = self.fracture_row();
         centered(
             canvas,
@@ -708,7 +487,7 @@ impl Game {
         for (i, &fracture) in cards.iter().enumerate() {
             let rect = on_canvas(lanes::fracture_card(i), layout);
             draw_box(canvas, rect, None);
-            if armed && row == i && blink {
+            if armed && row == i {
                 canvas.outline(rect, GOLD, 2);
             }
             let rank = self.fracture_rank_next(fracture);
@@ -725,7 +504,7 @@ impl Game {
             label(canvas, about, (left, y), plain, about_size);
         }
         let mul = format!(
-            "SCORE {} -> {}",
+            "{} -> {}",
             self.field.multiplier_label(),
             self.field.dive_label(true)
         );
@@ -733,7 +512,7 @@ impl Game {
         centered(canvas, &mul, (middle, fy + FRACTURE_MUL_Y), GREEN, size);
         let back = on_canvas(lanes::back_row(), layout);
         draw_box(canvas, back, None);
-        if armed && row >= cards.len() && blink {
+        if armed && row >= cards.len() {
             canvas.outline(back, GOLD, 2);
         }
         let color = if armed { WHITE } else { DIM };
@@ -785,66 +564,4 @@ fn draw_gate_escape(canvas: &mut Canvas, at: (i32, i32), (tenths, points): (u8, 
     label(canvas, &words, (left, top), master::SALMON, size);
     let x = left + pixelfont::text_size(&words, scale).0 + GATE_ESCAPE_GAP * scale;
     label(canvas, &pay, (x, top), GOLD, size);
-}
-
-/// A node that is not a choice: a small frame and its icon at scale 1,
-/// in colour when it can still be reached, slate when flown, dusk when
-/// cut off.
-fn draw_node(
-    canvas: &mut Canvas,
-    layout: &Layout,
-    (leg, lane): (u32, usize),
-    node: Node,
-    stop: Stop,
-) {
-    let area = layout.field_rect();
-    let rect = on_canvas(lanes::node_box(leg, lane), layout);
-    canvas.fill_rect(rect, master::BLACK);
-    let (rim, colors) = match stop {
-        Stop::Flown => (master::SLATE, [[master::SLATE; 8]; 3]),
-        Stop::Cut => (master::DUSK, [[master::DUSK; 8]; 3]),
-        _ => (BOX_BLUE, palette::node(node)),
-    };
-    canvas.outline(rect, rim, 1);
-    #[cfg(test)]
-    log::with(|log| log.frames.push((rect, 1)));
-    let at = (rect.x + 4, rect.y + 4);
-    scene::art_at(canvas, node_icon(node), at, (&colors, 1, false), area);
-}
-
-/// A link from `a` to `b` (canvas px), a run of rects row by row, its
-/// width and colour by `look`; its ends stay under the nodes.
-/// The zone boss's name on the map: its centre this far under the
-/// icon's.
-pub const BOSS_NAME_BELOW: i32 = 27;
-/// Links to the zone boss stop this far under its name.
-pub const LINK_CLEAR: i32 = 2;
-
-/// A link from `a` to `b` (canvas px), clipped to `area`.
-fn draw_link(canvas: &mut Canvas, a: (i32, i32), b: (i32, i32), look: Link, area: Rect) {
-    let (width, color) = look.look();
-    let (top, bottom) = if a.1 < b.1 { (a, b) } else { (b, a) };
-    let rows = (bottom.1 - top.1).max(1);
-    for dy in 0..=rows {
-        let x = top.0 + (bottom.0 - top.0) * dy / rows;
-        let rect = Rect::new(x - width / 2, top.1 + dy, width, 1);
-        if look == Link::Off && dy % 4 >= 2 {
-            // Cut off: dotted, so it reads as gone without colour.
-            continue;
-        }
-        fill(canvas, rect, area, color);
-        #[cfg(test)]
-        if let Some(drawn) = clip_rect(rect, area) {
-            log::with(|log| log.links.push(drawn));
-        }
-    }
-}
-
-/// The part of `rect` inside `area`, if any.
-#[cfg(test)]
-fn clip_rect(rect: Rect, area: Rect) -> Option<Rect> {
-    let (x, y) = (rect.x.max(area.x), rect.y.max(area.y));
-    let right = (rect.x + rect.w).min(area.x + area.w);
-    let bottom = (rect.y + rect.h).min(area.y + area.h);
-    (right > x && bottom > y).then(|| Rect::new(x, y, right - x, bottom - y))
 }
