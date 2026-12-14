@@ -58,7 +58,7 @@ pub(crate) use fx::draw_shot;
 pub(crate) use fx::hound_look;
 
 #[cfg(test)]
-pub(crate) use wall::board_origin;
+pub(crate) use wall::{board_frame, board_origin};
 
 /// Text the player reads to decide or to learn a result is drawn at
 /// scale 2 or more. Scale 1 is allowed only for these reasons (frame
@@ -1817,7 +1817,10 @@ impl Game {
             ring(canvas, at, radius, 3, master::GOLD, area);
             ring(canvas, at, radius - 3, 1, master::WHITE, area);
         }
-        if (dx, dy) != (0, 0) {
+        if (dx, dy) != (0, 0) && retro8::cabinet::on() {
+            // The cabinet's bezel, still over the shaken field's overhang.
+            retro8::cabinet::bezel(canvas, still.field_rect());
+        } else if (dx, dy) != (0, 0) {
             let inner = Rect::new(frame.x + 1, frame.y + 1, frame.w - 2, frame.h - 2);
             for band in 0..3 {
                 let edge = Rect::new(
@@ -3345,6 +3348,23 @@ fn by(words: &str, points: u64) -> String {
         0..100_000_000 => format!("{words} BY {points}"),
         _ => format!("{words} BY {}K", points / 1_000),
     }
+}
+
+/// The BRIEFING legend's size, both pages: from its first icon's left
+/// to the end of its widest line, from its first line's top to the foot
+/// of its last (outlines included).
+pub fn legend_size() -> (i32, i32) {
+    let drops = drops_legend().into_iter().enumerate().map(|(i, line)| {
+        let indent = if i == 1 { 2 * LEGEND_POD_PITCH } else { 0 };
+        LEGEND_TEXT + indent + pixelfont::text_size(line, 2).0 + 1
+    });
+    let chain = chain_legend()
+        .into_iter()
+        .map(|line| LEGEND_TEXT + pixelfont::text_size(&line, 2).0 + 1);
+    let w = drops.chain(chain).max().unwrap_or(0);
+    // Lines 22, 18 and 18 px apart; the last 14 px tall from 6 px down
+    // its row's top, its outline one more.
+    (w, 22 + 2 * 18 + 6 + 7 + 1)
 }
 
 /// The legend's text (on the hangar's BRIEFING board) starts this far

@@ -186,14 +186,85 @@ fn the_cabinet_hangar_fills_its_wall() {
 
 #[test]
 fn calls_to_act_say_click_in_the_cabinet() {
-    assert_eq!(cabinet::call_for("TAP TO GO ON", true), "CLICK TO GO ON");
+    assert_eq!(cabinet::call_for("TAP TO GO ON", true), "CLICK: GO ON");
     assert_eq!(cabinet::call_for("TAP TO GO ON", false), "TAP TO GO ON");
     assert_eq!(cabinet::call_for("LEAVE", true), "LEAVE");
     let mut paused = playing();
     key(&mut paused, Key::Pause);
-    for (layout, words) in [(desktop(), "CLICK TO GO ON"), (landscape(), "TAP TO GO ON")] {
+    for (layout, words) in [(desktop(), "CLICK: GO ON"), (landscape(), "TAP TO GO ON")] {
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         let log = draw::log::record(|| paused.draw(&mut canvas, &layout));
         assert!(log.said.iter().any(|s| s.text == words), "{words}");
     }
+}
+
+#[test]
+fn the_briefing_board_fits_its_legend_and_centres_it() {
+    // On the wide wall the first launch's board is a notice of the
+    // legend's size, centred where the bays will be, its lines centred
+    // in it (both pages).
+    use crate::game::draw::{board_frame, legend_size};
+    let layout = desktop();
+    let wall = &layout.hangar;
+    let frame = board_frame(wall);
+    let board = wall.board;
+    assert!(inside_rect(board, frame), "{frame:?} in {board:?}");
+    assert!(frame.w * 2 < board.w, "{frame:?}: fitted, not filling");
+    let (left, right) = (frame.x - board.x, board.x + board.w - (frame.x + frame.w));
+    assert!((left - right).abs() <= 1, "{left} | {right}");
+    let (w, h) = legend_size();
+    for page in [0, 1] {
+        let mut game = Game::new(false, 1, 0);
+        game.steps = page * draw::LEGEND_PAGE_STEPS;
+        let mut canvas = Canvas::new(layout.size.0, layout.size.1);
+        let log = draw::log::record(|| game.draw(&mut canvas, &layout));
+        let lines: Vec<Rect> = log
+            .said
+            .iter()
+            .filter(|s| inside_rect(frame, s.rect) && s.text != "BRIEFING")
+            .map(|s| s.rect)
+            .collect();
+        assert_eq!(lines.len(), 4, "page {page}");
+        let (x, _) = draw::board_origin(wall);
+        let end = lines.iter().map(|r| r.x + r.w).max().unwrap();
+        assert!(end <= x + w, "page {page}: {end} past {}", x + w);
+        let (gap_l, gap_r) = (x - frame.x, frame.x + frame.w - (x + w));
+        assert!((gap_l - gap_r).abs() <= 1, "{gap_l} | {gap_r}");
+        let foot = lines.iter().map(|r| r.y + r.h).max().unwrap();
+        assert!(foot <= frame.y + frame.h - 8, "page {page}: {foot}");
+        assert!(h < frame.h);
+    }
+}
+
+#[test]
+fn the_bezel_holds_still_through_a_shake() {
+    // A shaken field draws past its edge by the shake; everything off
+    // the field (bezel, consoles, wells) stays as it was.
+    let layout = desktop();
+    let mut game = playing();
+    let draw = |game: &Game| {
+        let mut canvas = Canvas::new(layout.size.0, layout.size.1);
+        game.draw(&mut canvas, &layout);
+        canvas
+    };
+    let calm = draw(&game);
+    game.juice(&[Sound::BossDown]);
+    let field = layout.field_rect();
+    let mut moved = false;
+    for _ in 0..6 {
+        game.steps += 1;
+        let shaken = draw(&game);
+        moved |= shaken != calm;
+        for y in 0..layout.size.1 {
+            for x in 0..layout.size.0 {
+                // (The logo's sheen moves with the steps, shake or not.)
+                let logo = x >= field.x + field.w && y < 40;
+                if contains(field, (x, y)) || logo {
+                    continue;
+                }
+                assert_eq!(shaken.get(x, y), calm.get(x, y), "at {x},{y}");
+            }
+        }
+    }
+    assert!(moved, "the field moved");
 }

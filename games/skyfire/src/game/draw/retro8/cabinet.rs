@@ -241,15 +241,29 @@ pub fn desk(cabinet: bool) -> Desk {
 
 /// `text`, a call to act starting with TAP, in the words of the screen
 /// being drawn: CLICK in the cabinet, where a mouse and keys fly (its
-/// buttons carry key caps); TAP elsewhere.
+/// buttons carry key caps); TAP elsewhere. `TAP TO GO ON` becomes
+/// `CLICK: GO ON`, the hangar's `ESC: BACK` form, two letters shorter
+/// than `CLICK TO`, so the longest call keeps its margin in its box
+/// (`CALL_MARGIN`).
 pub fn call(text: &str) -> std::borrow::Cow<'_, str> {
     call_for(text, DESK.with(Cell::get))
 }
 
 /// [`call`] for a layout that is (`cabinet`) or is not the cabinet.
 pub fn call_for(text: &str, cabinet: bool) -> std::borrow::Cow<'_, str> {
+    if !cabinet {
+        return text.into();
+    }
+    if let Some(rest) = text.strip_prefix("TAP TO ") {
+        return format!("CLICK: {rest}").into();
+    }
     match text.strip_prefix("TAP ") {
-        Some(rest) if cabinet => format!("CLICK {rest}").into(),
-        _ => text.into(),
+        Some(rest) => format!("CLICK {rest}").into(),
+        None => text.into(),
     }
 }
+
+/// The least room, canvas px, a call to act keeps each side of the box
+/// it is drawn in, in the cabinet (a test holds every call to it).
+#[cfg(test)]
+pub const CALL_MARGIN: i32 = 6;

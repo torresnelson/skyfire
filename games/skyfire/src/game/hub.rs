@@ -63,6 +63,10 @@ pub struct HangarLayout {
     pub bays: [Rect; 6],
     /// The first launch's BRIEFING board, where the bays will be.
     pub board: Rect,
+    /// Whether the board is drawn fitted to its legend and centred in
+    /// `board` (the cabinet's wide wall: `wall::board_frame`), rather
+    /// than filling it.
+    pub fit_board: bool,
     pub chip: Rect,
     /// The mode's best (or a locked heat's condition), centred here.
     pub best_at: (i32, i32),
@@ -110,6 +114,7 @@ pub fn portrait_hangar() -> HangarLayout {
         goal_y: 78,
         bays: [bay(0), bay(1), bay(2), bay(3), bay(4), bay(5)],
         board: Rect::new(8, 118, 240, 150),
+        fit_board: false,
         chip: Rect::new(62, 284, 132, 32),
         // Clear of the rail's hazard edge (row 344) under it.
         best_at: (128, 326),
@@ -150,6 +155,7 @@ pub fn landscape_hangar() -> HangarLayout {
         goal_y: 52,
         bays: [bay(0), bay(1), bay(2), bay(3), bay(4), bay(5)],
         board: Rect::new(8, 90, 544, 142),
+        fit_board: false,
         chip: Rect::new(24, 254, 132, 32),
         best_at: (90, 302),
         band: Rect::new(184, 240, 376, 96),
@@ -187,6 +193,7 @@ pub fn desktop_hangar() -> HangarLayout {
         goal_y: 52,
         bays: [bay(0), bay(1), bay(2), bay(3), bay(4), bay(5)],
         board: Rect::new(8, 90, 624, 142),
+        fit_board: true,
         chip: Rect::new(32, 254, 140, 32),
         best_at: (102, 302),
         band: Rect::new(208, 240, 432, 96),

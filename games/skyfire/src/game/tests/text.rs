@@ -594,3 +594,36 @@ fn the_sky_still_follows_the_table() {
     assert!(game.field.shown_danger() > game.field.difficulty());
     assert_eq!(game.sky.to, palette::mood(game.field.difficulty()));
 }
+
+#[test]
+fn cabinet_calls_keep_a_margin_in_their_box() {
+    // In the cabinet every call to act (CLICK ...) keeps `CALL_MARGIN`
+    // px each side of the innermost box round it (or of the canvas):
+    // none runs edge to edge.
+    use crate::game::draw::retro8::cabinet::CALL_MARGIN;
+    let layout = desktop();
+    let canvas = Rect::new(0, 0, layout.size.0, layout.size.1);
+    let mut calls = 0;
+    let mut misses = Vec::new();
+    for (name, game) in screens() {
+        let log = said(&game, &layout);
+        for line in log.said.iter().filter(|l| l.text.starts_with("CLICK")) {
+            calls += 1;
+            let (cx, cy) = center(line.rect);
+            let holder = log
+                .boxes
+                .iter()
+                .filter(|b| contains(**b, (cx, cy)))
+                .min_by_key(|b| b.w * b.h)
+                .copied()
+                .unwrap_or(canvas);
+            let left = line.rect.x - holder.x;
+            let right = holder.x + holder.w - (line.rect.x + line.rect.w);
+            if left.min(right) < CALL_MARGIN {
+                misses.push(format!("{name}: {} {left} | {right}", line.text));
+            }
+        }
+    }
+    assert!(calls > 3, "{calls} calls seen");
+    assert!(misses.is_empty(), "{misses:#?}");
+}
