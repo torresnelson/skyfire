@@ -2000,7 +2000,11 @@ fn late_kinds_fit_their_hit_boxes() {
     // edge to edge, and nothing it draws strays past it but the 1 fine
     // px keyline.
     let k = RENDER_SCALE;
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         for kind in LATE {
             let mut game = with_one(kind);
             let rect = game.field.enemies[0].rect();
@@ -2586,7 +2590,11 @@ fn late_field_shots() {
         }
         game.field.enemies.truncate(spots.len());
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let mut game = playing();
         game.banners.live = None;
         place(&mut game);

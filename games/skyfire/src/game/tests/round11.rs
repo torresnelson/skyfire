@@ -26,7 +26,7 @@ pub(super) fn meet(a: Rect, b: Rect) -> bool {
 
 #[test]
 fn the_call_clears_launch_and_its_ring() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let first = Game::new(false, 1, 0);
         let mut nudged = early();
         press(&mut nudged, &layout, FINGER, center(layout.hangar.door));
@@ -37,7 +37,7 @@ fn the_call_clears_launch_and_its_ring() {
             let call = log
                 .said
                 .iter()
-                .find(|s| s.text.starts_with("TAP "))
+                .find(|s| s.text.starts_with("TAP ") || s.text.starts_with("CLICK "))
                 .unwrap_or_else(|| panic!("{name}: a call"));
             let text = grown(call.rect, 1);
             let ring = grown(layout.hangar.launch, 4);
@@ -81,7 +81,7 @@ fn a_locked_heat_draws_launch_shut() {
     // The shut word reads as text, its edge as an object (WCAG).
     assert!(master::contrast(master::DIM, master::BLACK) >= 4.5);
     assert!(master::contrast(master::GREY, master::BLACK) >= 3.0);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let wall = &layout.hangar;
         let open = early();
         let shut = locked();
@@ -111,7 +111,11 @@ fn a_locked_heat_draws_launch_shut() {
         assert_eq!(pixels(&shut, &layout, edge), [master::GREY]);
         assert_eq!(burning(&shut), 0, "flame out");
         let log = logged(&shut, &layout);
-        assert!(!log.said.iter().any(|s| s.text.starts_with("TAP ")));
+        assert!(
+            !log.said
+                .iter()
+                .any(|s| s.text.starts_with("TAP ") || s.text.starts_with("CLICK "))
+        );
         // A launch on it still nudges.
         let mut tried = locked();
         key(&mut tried, Key::Fire);
@@ -186,15 +190,17 @@ fn call(game: &Game, layout: &Layout) -> Option<(String, Rgb)> {
     logged(game, layout)
         .said
         .into_iter()
-        .find(|s| s.text.starts_with("TAP "))
+        .find(|s| s.text.starts_with("TAP ") || s.text.starts_with("CLICK "))
         .map(|s| (s.text, s.color))
 }
 
 #[test]
 fn the_later_wall_says_how_to_launch() {
     use sandbox_ui::pixel::palette as master;
-    let later = "TAP LAUNCH OR SPACE".to_string();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
+        let later =
+            crate::game::draw::retro8::cabinet::call_for("TAP LAUNCH OR SPACE", layout.cabinet)
+                .into_owned();
         // Always there from the second visit, blinking white.
         let mut wall = early();
         let mut seen = Vec::new();
@@ -215,7 +221,9 @@ fn the_later_wall_says_how_to_launch() {
         assert_eq!(call(&nudged, &layout), Some((later.clone(), GOLD)));
         // The first launch keeps its own call.
         let first = Game::new(false, 1, 0);
-        assert_eq!(call(&first, &layout).unwrap().0, "TAP OR PRESS SPACE");
+        let first_call =
+            crate::game::draw::retro8::cabinet::call_for("TAP OR PRESS SPACE", layout.cabinet);
+        assert_eq!(call(&first, &layout).unwrap().0, first_call);
     }
 }
 
@@ -223,7 +231,7 @@ fn the_later_wall_says_how_to_launch() {
 #[test]
 fn a_tap_in_a_light_up_only_skips() {
     use super::hub::three_new;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let wall = &layout.hangar;
         for pos in [center(wall.bays[0]), center(wall.door)] {
             let mut game = three_new();
@@ -257,7 +265,7 @@ fn a_tap_in_a_light_up_only_skips() {
 #[test]
 fn a_shut_bay_tap_rattles_and_leaves_launch_alone() {
     use crate::game::hangar::Station;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = early();
         game.take_sounds();
         let daily = layout.hangar.bays[Station::Daily.index()];
@@ -438,7 +446,7 @@ fn a_shut_bay_tap_says_how_it_opens() {
     use crate::game::hangar::{self as rules, Light, Station};
     use sandbox_ui::pixel::palette as master;
     let two = draw::Size::Scale(2);
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut checked = 0;
         for base in [|| pilot(1, 1, 0), || pilot(2, 0, 0), early] {
             for station in Station::ALL {
@@ -490,7 +498,7 @@ fn frame(game: &Game, layout: &Layout) -> Vec<Option<Rgb>> {
 
 #[test]
 fn the_rail_falls_away_as_a_run_starts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = early();
         key(&mut game, Key::Fire);
         assert_eq!(game.phase, Phase::Playing, "the run starts at once");

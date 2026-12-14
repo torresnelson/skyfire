@@ -563,7 +563,7 @@ pub(super) fn round14_shots(shot: &dyn Fn(&Game, &str)) {
 
 #[test]
 fn round14_screens_draw_in_both_layouts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         round14_shots(&|game: &Game, _: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);

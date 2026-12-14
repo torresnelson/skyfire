@@ -396,7 +396,7 @@ impl Game {
     /// gold enemies drop (page 1) and the chain (page 2), as the title
     /// always showed.
     fn draw_board(&self, canvas: &mut Canvas, wall: &HangarLayout, area: Rect) {
-        draw_box(canvas, wall.board, Some("BRIEFING"));
+        draw_box(canvas, board_frame(wall), Some("BRIEFING"));
         let (x, y) = board_origin(wall);
         if legend_page(self.steps) == 0 {
             self.draw_drops_legend(canvas, area, (x, y));
@@ -826,7 +826,8 @@ impl Game {
             (false, false) => self.call_color().map(|c| (CALL_LATER, c)),
         };
         if let Some((text, colour)) = call {
-            outlined(canvas, text, wall.call, colour, master::BLACK, 2, area);
+            let text = super::retro8::cabinet::call(text);
+            outlined(canvas, &text, wall.call, colour, master::BLACK, 2, area);
         }
     }
 
@@ -891,7 +892,8 @@ impl Game {
         };
         if let Some((text, colour)) = line {
             let at = (center(wall.band).0, wall.call.1);
-            outlined(canvas, text, at, colour, master::BLACK, 2, area);
+            let text = super::retro8::cabinet::call(text);
+            outlined(canvas, &text, at, colour, master::BLACK, 2, area);
         }
     }
 
@@ -1420,6 +1422,8 @@ impl Game {
                         level => level.to_string(),
                     },
                 ),
+                // The cabinet names its key, as its key caps do.
+                Control::Full if layout.cabinet => ("FULL SCREEN", "F".to_string()),
                 Control::Full => ("FULL SCREEN", "TAP".to_string()),
                 Control::Scanlines => (
                     "SCANLINES",
@@ -1761,8 +1765,36 @@ impl Game {
 
 /// Where the BRIEFING board's legend starts: its first icon's top left.
 pub fn board_origin(wall: &HangarLayout) -> (i32, i32) {
+    if wall.fit_board {
+        let frame = board_frame(wall);
+        return (frame.x + BOARD_PAD.0, frame.y + BOARD_PAD.1);
+    }
     let board = wall.board;
     (board.x + if wall.portrait { 14 } else { 130 }, board.y + 14)
+}
+
+/// The fitted board's room round its legend: left and right, top
+/// (under the BRIEFING title), bottom.
+pub const BOARD_PAD: (i32, i32, i32) = (24, 16, 14);
+
+/// The BRIEFING board's frame: the whole `board` area, or (`fit_board`,
+/// the cabinet) the legend's size plus [`BOARD_PAD`], centred in it, so
+/// a wide wall shows a notice of its own size rather than a long, two
+/// thirds empty box.
+pub fn board_frame(wall: &HangarLayout) -> Rect {
+    let board = wall.board;
+    if !wall.fit_board {
+        return board;
+    }
+    let (w, h) = super::legend_size();
+    let (pad_x, top, bottom) = BOARD_PAD;
+    let (fw, fh) = (w + 2 * pad_x, h + top + bottom);
+    Rect::new(
+        board.x + (board.w - fw) / 2,
+        board.y + (board.h - fh) / 2,
+        fw,
+        fh,
+    )
 }
 
 /// Whether a light-up's sign is on at `age`: on from `LIGHT_SIGN_ON`, one

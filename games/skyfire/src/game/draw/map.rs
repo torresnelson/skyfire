@@ -358,7 +358,13 @@ impl Game {
             let at = (left + mw + BEACON_MARK_GAP, y - h / 2);
             text15::label(canvas, BEACON_REWARD, at, color, area);
         } else {
-            centered(canvas, MAP_HELP, (fx + 120, fy + FOOT_Y[1]), DIM, 2);
+            centered(
+                canvas,
+                &super::retro8::cabinet::call(MAP_HELP),
+                (fx + 120, fy + FOOT_Y[1]),
+                DIM,
+                2,
+            );
         }
     }
 
@@ -531,7 +537,13 @@ impl Game {
                 centered(canvas, about, (x, y + 9), WHITE, size);
             }
             centered(canvas, TAKE_ONE, (middle, fy + BOON_CALL_Y), WHITE, 2);
-            centered(canvas, GATE_HELP, (middle, fy + HELP_Y), DIM, 2);
+            centered(
+                canvas,
+                &super::retro8::cabinet::call(GATE_HELP),
+                (middle, fy + HELP_Y),
+                DIM,
+                2,
+            );
             return;
         };
         if self.fracture_step() {
@@ -582,7 +594,13 @@ impl Game {
             master::ORCHID,
             size,
         );
-        centered(canvas, GATE_HELP, (middle, fy + HELP_Y), DIM, 2);
+        centered(
+            canvas,
+            &super::retro8::cabinet::call(GATE_HELP),
+            (middle, fy + HELP_Y),
+            DIM,
+            2,
+        );
     }
 
     /// The zone boss's escape this gate stands behind, as its share in

@@ -446,7 +446,11 @@ fn round16_p6_screenshots() {
     let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire-r16p6") else {
         return;
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);

@@ -263,7 +263,7 @@ fn big_hud_values_stay_inside_their_boxes() {
             g.danger_flash = DANGER_FLASH;
         }),
     ];
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let draw = |game: &Game| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);
@@ -355,7 +355,7 @@ impl Rng {
 /// restart, drawing both layouts now and then. Checks the phases move
 /// legally, the score never falls inside a run and nothing panics.
 fn session(seed: u64, steps: u32) {
-    let layouts = [landscape(), portrait()];
+    let layouts = [landscape(), portrait(), desktop()];
     let mut game = veteran(Game::new(true, seed, 1_000));
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut score = 0;
@@ -477,7 +477,11 @@ fn qa_screenshots() {
     let Some(shots) = sandbox_ui::pixel::shots::Shots::from_env("skyfire-qa") else {
         return;
     };
-    for (name, layout) in [("landscape", landscape()), ("portrait", portrait())] {
+    for (name, layout) in [
+        ("landscape", landscape()),
+        ("portrait", portrait()),
+        ("desktop", desktop()),
+    ] {
         let shot = |game: &Game, screen: &str| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
             game.draw(&mut canvas, &layout);
@@ -1416,7 +1420,7 @@ fn a_second_form_boss_name_is_never_hidden_by_its_health_bar() {
     // CARRIER II and LANCER II are wider than the room the bar left for
     // a name: every pixel of the name must show, in both layouts.
     use sandbox_ui::widgets::{WHITE, label};
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for kind in skyfire_core::BossKind::ALL {
             for lap in [1, 2] {
                 let mut game = playing();
@@ -1488,7 +1492,7 @@ fn every_chain_tier_and_length_stays_inside_its_box() {
     // burning: nothing changes outside the CHAIN box but the field (the
     // field's own gauge), so the sound and pause buttons and the other
     // boxes are never touched.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let rect = chain_rect(&layout);
         let draw = |game: &Game| {
             let mut canvas = Canvas::new(layout.size.0, layout.size.1);
@@ -1526,7 +1530,7 @@ fn the_chain_strips_multiplier_never_cuts_its_frame() {
     // and both looks.
     use crate::game::draw::draw_box;
     let mut cuts = Vec::new();
-    for (layout, look) in [landscape(), portrait()]
+    for (layout, look) in [landscape(), portrait(), desktop()]
         .into_iter()
         .flat_map(|layout| [Look::Retro8, Look::HiBit].map(|look| (layout.clone(), look)))
     {
@@ -1535,7 +1539,11 @@ fn the_chain_strips_multiplier_never_cuts_its_frame() {
         let (w, h) = layout.size;
         let mut frame = Canvas::with_scale(w, h, look.render_scale());
         let title = (rect.h >= 30).then_some("CHAIN");
+        // The cabinet sinks its boxes as wells (in the retro look).
+        let cabinet = layout.cabinet && look == Look::Retro8;
+        let well = cabinet.then(|| crate::game::draw::retro8::cabinet::begin(layout.field_rect()));
         draw_box(&mut frame, rect, title);
+        drop(well);
         for links in [0, 4, 8, 20, 40, 99, 999, 1_057] {
             let mut game = playing();
             game.look = look;
@@ -1571,7 +1579,7 @@ fn the_boss_bar_never_draws_past_the_field() {
     // Hit points over the boss's most (only a test can set them, as the
     // MK II screenshots did) once lit cells past the bar, over the
     // field's frame: the bar holds whatever it is told.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let draw = |hp: Option<u32>| {
             let mut game = playing();
             game.banners.live = None;

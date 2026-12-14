@@ -663,7 +663,7 @@ fn the_q_and_f_keys_are_on_a_screen() {
     }
     // F under the keys on the hangar's SETUP while full screen is
     // offered (the key help left the title for SETUP).
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = game_on_ready();
         game.progress.runs = 1;
         game.hub.focus = Focus::Bay(crate::game::hangar::Station::Setup.index());

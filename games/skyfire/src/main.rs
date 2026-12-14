@@ -99,9 +99,11 @@ mod sprites;
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
+use game::LayoutKind;
 use game::{Event, Game, Key, Layout, Outcome};
 use sandbox_ui::audio::{Audio, Music};
-use sandbox_ui::{Focus, Orientation, PixelCanvas, Pointers, SandboxPlugin};
+use sandbox_ui::{Focus, PixelCanvas, Pointers, SandboxPlugin};
 use skyfire_core::Held;
 
 /// The desktop window is this many times the canvas's logical size (as
@@ -120,16 +122,19 @@ struct Skyfire {
     game: Game,
     landscape: Layout,
     portrait: Layout,
+    /// The desktop cabinet (`game::desktop`), for a window that holds it
+    /// at 2x or more (`game::layout_kind`).
+    cabinet: Layout,
     /// Steps owed, as a fraction of a step.
     carry: f32,
 }
 
 /// This frame's input and clock.
 #[derive(SystemParam)]
-struct Input<'w> {
+struct Input<'w, 's> {
     keys: Res<'w, ButtonInput<KeyCode>>,
     pointers: Res<'w, Pointers>,
-    orientation: Res<'w, Orientation>,
+    window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     time: Res<'w, Time>,
     focus: Res<'w, Focus>,
 }
@@ -284,12 +289,15 @@ fn main() {
         game,
         landscape: game::landscape(),
         portrait: game::portrait(),
+        cabinet: game::desktop(),
         carry: 0.0,
     };
+    // The desktop opens a window that holds the cabinet at 2x (the
+    // smallest that does: `game::CABINET_MIN_SCALE`).
     let (width, height) = if portrait {
         skyfire.portrait.size
     } else {
-        skyfire.landscape.size
+        skyfire.cabinet.size
     };
     let window = |size: i32| (size * SCALE.0 / SCALE.1) as u32;
     sandbox_ui::game_app("Skyfire", window(width), window(height))
@@ -324,11 +332,17 @@ fn play(
         game,
         landscape,
         portrait,
+        cabinet,
         carry,
     } = &mut *skyfire;
-    let layout = match *input.orientation {
-        Orientation::Landscape => &*landscape,
-        Orientation::Portrait => &*portrait,
+    // The window's size as the pointers measure it: the canvas's CSS
+    // size in the browser, logical pixels on the desktop.
+    let window = input.window.size();
+    let window = sandbox_ui::web::canvas_css_size().unwrap_or((window.x, window.y));
+    let layout = match game::layout_kind(window) {
+        LayoutKind::Cabinet => &*cabinet,
+        LayoutKind::Landscape => &*landscape,
+        LayoutKind::Portrait => &*portrait,
     };
 
     let keys = &input.keys;

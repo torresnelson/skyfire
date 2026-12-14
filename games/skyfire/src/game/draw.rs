@@ -58,7 +58,7 @@ pub(crate) use fx::draw_shot;
 pub(crate) use fx::hound_look;
 
 #[cfg(test)]
-pub(crate) use wall::board_origin;
+pub(crate) use wall::{board_frame, board_origin};
 
 /// Text the player reads to decide or to learn a result is drawn at
 /// scale 2 or more. Scale 1 is allowed only for these reasons (frame
@@ -209,6 +209,15 @@ pub(crate) fn panel_frame(canvas: &mut Canvas, rect: Rect) {
 /// fill (`scene_ramps::PANEL`, one line colour a fine row), the
 /// [`panel_frame`], the title cut into the top edge; noted.
 pub(crate) fn draw_box(canvas: &mut Canvas, rect: Rect, name: Option<&str>) {
+    if retro8::on(canvas) && retro8::cabinet::console_box(rect) {
+        retro8::cabinet::well(canvas, rect, name);
+        #[cfg(test)]
+        log::with(|log| {
+            log.boxes.push(rect);
+            log.frames.push((rect, 1));
+        });
+        return;
+    }
     if retro8::on(canvas) {
         retro8::screens::panel(canvas, rect);
     } else {
@@ -1107,11 +1116,20 @@ impl Game {
     ) {
         canvas.set_scale(self.look_now().render_scale());
         canvas.fill(master::BLACK);
+        // Calls to act read CLICK in the cabinet (`cabinet::call`).
+        let _desk = retro8::cabinet::desk(layout.cabinet);
         if self.phase == Phase::Ready {
             // The hangar owns the whole canvas.
             return self.draw_hangar(canvas, layout);
         }
         let whole = Rect::new(0, 0, layout.size.0, layout.size.1);
+        // The desktop cabinet: the consoles under the HUD, and its boxes
+        // sunk as wells while the guard is held (the retro look only).
+        let _cabinet = (layout.cabinet && retro8::on(canvas)).then(|| {
+            let (now, _) = retro8::backdrop::skies(self);
+            retro8::cabinet::consoles(canvas, layout, now.bands[1]);
+            retro8::cabinet::begin(layout.field_rect())
+        });
         // The corner logo in play: the title has the field's big one.
         if let Some((x, y)) = layout.title_pos
             && self.phase != Phase::Ready
@@ -1206,9 +1224,18 @@ impl Game {
             }
             if button.action == SOUND {
                 draw_sound_button(canvas, button, self.sound_on);
-                panel_frame(canvas, button.rect);
+                if retro8::cabinet::on() {
+                    retro8::cabinet::rewell(canvas, button.rect);
+                } else {
+                    panel_frame(canvas, button.rect);
+                }
             } else {
                 self.draw_button(canvas, button);
+            }
+            if retro8::cabinet::on()
+                && let Some(key) = retro8::cabinet::key_of(button.action)
+            {
+                retro8::cabinet::key_cap(canvas, button.rect, key);
             }
         }
         self.draw_field(canvas, layout, surge);
@@ -1661,7 +1688,11 @@ impl Game {
     fn draw_field(&self, canvas: &mut Canvas, layout: &Layout, surge: Option<skyfire_core::Surge>) {
         let area = layout.field_rect();
         let frame = Rect::new(area.x - 4, area.y - 4, area.w + 8, area.h + 8);
-        draw_box(canvas, frame, None);
+        if retro8::cabinet::on() {
+            retro8::cabinet::bezel(canvas, area);
+        } else {
+            draw_box(canvas, frame, None);
+        }
         let field = &self.field;
         // A bomb flashes the whole sky, then fades through blue (not a
         // bomb dropped too soon after the last flash: `BombFlash`); time
@@ -1786,7 +1817,10 @@ impl Game {
             ring(canvas, at, radius, 3, master::GOLD, area);
             ring(canvas, at, radius - 3, 1, master::WHITE, area);
         }
-        if (dx, dy) != (0, 0) {
+        if (dx, dy) != (0, 0) && retro8::cabinet::on() {
+            // The cabinet's bezel, still over the shaken field's overhang.
+            retro8::cabinet::bezel(canvas, still.field_rect());
+        } else if (dx, dy) != (0, 0) {
             let inner = Rect::new(frame.x + 1, frame.y + 1, frame.w - 2, frame.h - 2);
             for band in 0..3 {
                 let edge = Rect::new(
@@ -2508,7 +2542,13 @@ impl Game {
         // a tap to go on most likely lands.
         let chip = Self::end_chip(area);
         let y = (music.y + music.h + chip.y) / 2;
-        centered(canvas, "TAP TO GO ON", (middle, y), WHITE, 2);
+        centered(
+            canvas,
+            &retro8::cabinet::call("TAP TO GO ON"),
+            (middle, y),
+            WHITE,
+            2,
+        );
         draw_box(canvas, chip, None);
         let (text, color) = if self.end_armed() {
             ("SURE?", master::RED)
@@ -2793,7 +2833,8 @@ impl Game {
         }
         if let Some(color) = self.call_color() {
             let y = rect.y + SUMMARY_CALL_Y;
-            centered(canvas, "TAP TO FLY AGAIN", (middle, y), color, 2);
+            let call = retro8::cabinet::call("TAP TO FLY AGAIN");
+            centered(canvas, &call, (middle, y), color, 2);
         }
         // The page pips: the one shown lit.
         for i in 0..2 {
@@ -3307,6 +3348,23 @@ fn by(words: &str, points: u64) -> String {
         0..100_000_000 => format!("{words} BY {points}"),
         _ => format!("{words} BY {}K", points / 1_000),
     }
+}
+
+/// The BRIEFING legend's size, both pages: from its first icon's left
+/// to the end of its widest line, from its first line's top to the foot
+/// of its last (outlines included).
+pub fn legend_size() -> (i32, i32) {
+    let drops = drops_legend().into_iter().enumerate().map(|(i, line)| {
+        let indent = if i == 1 { 2 * LEGEND_POD_PITCH } else { 0 };
+        LEGEND_TEXT + indent + pixelfont::text_size(line, 2).0 + 1
+    });
+    let chain = chain_legend()
+        .into_iter()
+        .map(|line| LEGEND_TEXT + pixelfont::text_size(&line, 2).0 + 1);
+    let w = drops.chain(chain).max().unwrap_or(0);
+    // Lines 22, 18 and 18 px apart; the last 14 px tall from 6 px down
+    // its row's top, its outline one more.
+    (w, 22 + 2 * 18 + 6 + 7 + 1)
 }
 
 /// The legend's text (on the hangar's BRIEFING board) starts this far

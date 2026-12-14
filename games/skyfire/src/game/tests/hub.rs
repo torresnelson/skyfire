@@ -359,7 +359,7 @@ fn targets(layout: &Layout) -> Vec<(String, Rect)> {
 
 #[test]
 fn hangar_rects_fit_and_do_not_overlap() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let wall = &layout.hangar;
         let canvas = Rect::new(0, 0, layout.size.0, layout.size.1);
         for (name, rect) in targets(&layout) {
@@ -395,7 +395,7 @@ fn hangar_rects_fit_and_do_not_overlap() {
 
 #[test]
 fn hangar_targets_are_44_css_px() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for (view, factor) in views(&layout) {
             for (name, rect) in targets(&layout) {
                 let short = rect.w.min(rect.h) as f64 * factor;
@@ -490,7 +490,7 @@ fn grid(layout: &Layout) -> impl Iterator<Item = (i32, i32)> + '_ {
 
 #[test]
 fn a_first_launch_starts_with_one_tap_anywhere() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let wall = &layout.hangar;
         let new = || {
             let mut game = Game::new(false, 1, 0);
@@ -526,7 +526,7 @@ fn a_first_launch_starts_with_one_tap_anywhere() {
 
 #[test]
 fn later_only_the_rail_or_a_key_starts() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let wall = &layout.hangar;
         let lit = early();
         for pos in grid(&layout) {
@@ -620,7 +620,7 @@ fn focus_walks_the_grid_in_both_layouts() {
     assert_eq!(game.phase, Phase::Playing);
     // The same grid in both layouts: the bays are in the same order,
     // row by row.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let bays = layout.hangar.bays;
         for i in 0..3 {
             assert_eq!(bays[i].y, bays[0].y);
@@ -634,7 +634,7 @@ fn focus_walks_the_grid_in_both_layouts() {
 
 #[test]
 fn panels_never_launch_and_back_is_always_in_one_place() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for station in Station::ALL {
             let base = || match station {
                 Station::Daily => veteran_pilot(),
@@ -875,7 +875,7 @@ fn a_new_heat_lights_its_beacon_and_tags_the_chip_until_picked() {
 
 #[test]
 fn a_locked_heat_shows_its_condition_and_never_flies() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut game = early();
         // NORMAL, then back past CADET round to the locked HEAT 1.
         key(&mut game, Key::Left);
@@ -909,7 +909,7 @@ fn a_locked_heat_shows_its_condition_and_never_flies() {
 
 #[test]
 fn the_game_over_plates_go_to_the_hangar_or_fly_again() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let over = || over_from(early());
         let (hangar, again) = over().over_plates(&layout).unwrap();
         for way in ["tap", "H", "Esc"] {
@@ -1055,7 +1055,7 @@ fn a_shut_chart_stop_says_its_condition_inside_its_cell() {
     // Round sixteen's `REACH 2-A` is a letter longer than `REACH S5`:
     // upright it would run past the DERELICT cell, so it says the place
     // alone there.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let game = opened(early(), Station::Chart);
         let mut canvas = Canvas::new(layout.size.0, layout.size.1);
         let log = draw::log::record(|| game.draw(&mut canvas, &layout));

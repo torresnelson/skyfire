@@ -588,6 +588,10 @@ pub struct Layout {
     pub full: Rect,
     /// The hangar (the ready screen) and its panels.
     pub hangar: HangarLayout,
+    /// The desktop cabinet ([`desktop`]): the field in a bezel between
+    /// two console plates, the stat boxes sunk into them as wells, the
+    /// buttons with key caps.
+    pub cabinet: bool,
 }
 
 /// In a pilot's first runs (`Progress::hints`), a ship no finger or key
@@ -739,6 +743,85 @@ pub fn landscape() -> Layout {
         cargo: Some(Rect::new(4, 212, 144, 116)),
         full: full_button((160, 8)),
         hangar: hub::landscape_hangar(),
+        cabinet: false,
+    }
+}
+
+/// The desktop cabinet's canvas: whole 2x at 1280 x 720 and
+/// 1366 x 768, 3x at 1920 x 1080 (in a maximised window too, under a
+/// title bar and a task bar), 4x at 2560 x 1440. As tall as the
+/// sideways canvas, so the field keeps its largest whole scale; 80 px
+/// wider, for the two consoles (`plans/claude/2026-12-13-pc-look-plan.md`).
+pub const DESKTOP_SIZE: (i32, i32) = (640, 336);
+
+/// The smallest window, in logical pixels (CSS px in the browser) per
+/// canvas pixel of [`DESKTOP_SIZE`], that flies in the cabinet: 2, a
+/// 1280 x 672 window or larger. Every phone is narrower than that held
+/// either way (the widest are under 1000 CSS px), so phones keep
+/// [`landscape`] and [`portrait`]; desktops and large tablets get the
+/// cabinet, every canvas px at least 2 logical px (the sound well
+/// 88 x 80 CSS px).
+pub const CABINET_MIN_SCALE: f32 = 2.0;
+
+/// The three layouts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutKind {
+    Portrait,
+    Landscape,
+    Cabinet,
+}
+
+/// Which layout a window `logical` px in size (CSS px in the browser,
+/// logical px on the desktop) flies in: the cabinet when it is at
+/// least as wide as tall and holds [`DESKTOP_SIZE`] at
+/// [`CABINET_MIN_SCALE`], else upright or sideways by its shape (the
+/// rule `Orientation` uses).
+pub fn layout_kind((w, h): (f32, f32)) -> LayoutKind {
+    let (cw, ch) = DESKTOP_SIZE;
+    let holds = w >= cw as f32 * CABINET_MIN_SCALE && h >= ch as f32 * CABINET_MIN_SCALE;
+    if h > w {
+        LayoutKind::Portrait
+    } else if holds {
+        LayoutKind::Cabinet
+    } else {
+        LayoutKind::Landscape
+    }
+}
+
+/// The desktop cabinet ([`DESKTOP_SIZE`]): the field in an 8 px bezel in
+/// the middle, a console plate each side; on the left the stats sunk in
+/// wells, their names engraved above them; on the right the logo, the
+/// sound and PAUSE wells, ACTIVE and BOMB with key caps, and the key
+/// legend.
+pub fn desktop() -> Layout {
+    let field = (200, 8);
+    Layout {
+        size: DESKTOP_SIZE,
+        field,
+        title_pos: Some((544, 22)),
+        stat_boxes: vec![
+            ("SCORE", Rect::new(14, 18, 164, 40)),
+            ("BEST", Rect::new(14, 72, 78, 40)),
+            ("DEPTH", Rect::new(100, 72, 78, 40)),
+            ("ZONE", Rect::new(14, 126, 50, 40)),
+            ("LIVES", Rect::new(71, 126, 50, 40)),
+            ("SCRAP", Rect::new(128, 126, 50, 40)),
+            ("CHAIN", Rect::new(14, 180, 78, 40)),
+            ("DANGER", Rect::new(100, 180, 78, 40)),
+        ],
+        buttons: vec![
+            Button::new("pause", "PAUSE", Rect::new(514, 44, 112, 40)),
+            Button::new("active", "ACTIVE", Rect::new(462, 96, 164, 80)),
+            Button::new("bomb", "BOMB", Rect::new(462, 190, 164, 80)),
+            // `SOUND_MIN` tall, as the other layouts' sound buttons.
+            sound_button(Rect::new(462, 44, 44, 40)),
+        ],
+        help: &KEY_HELP,
+        help_pos: (16, 234),
+        cargo: Some(Rect::new(14, 234, 164, 92)),
+        full: full_button(field),
+        hangar: hub::desktop_hangar(),
+        cabinet: true,
     }
 }
 
@@ -785,6 +868,7 @@ pub fn portrait() -> Layout {
         cargo: None,
         full: full_button((8, 108)),
         hangar: hub::portrait_hangar(),
+        cabinet: false,
     }
 }
 

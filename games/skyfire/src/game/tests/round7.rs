@@ -52,7 +52,7 @@ fn frame(game: &Game, layout: &Layout) -> Canvas {
 
 #[test]
 fn shield_gone_never_hides_the_ship_or_a_bullet() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for cadet in [true, false] {
             for ship_y in [150.0, 160.0, 200.0] {
                 let mut game = broken_at(cadet, ship_y);
@@ -107,7 +107,7 @@ fn shield_gone_never_hides_the_ship_or_a_bullet() {
 
 #[test]
 fn shield_gone_lasts_the_blink() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for cadet in [true, false] {
             let mut game = broken_at(cadet, 160.0);
             assert_eq!(game.field.ship.invulnerable, SHIELD_GRACE);
@@ -192,10 +192,15 @@ fn said_at(game: &Game, layout: &Layout, text: &str) -> Option<Rect> {
 
 #[test]
 fn the_moat_never_covers_the_call_to_fly_again() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for page in 0..2 {
             let game = over_on_page(page);
-            let words = said_at(&game, &layout, "TAP TO FLY AGAIN").expect("shown");
+            let words = said_at(
+                &game,
+                &layout,
+                &crate::game::draw::retro8::cabinet::call_for("TAP TO FLY AGAIN", layout.cabinet),
+            )
+            .expect("shown");
             let moat = game.heat_moat_at(&layout);
             // No lit pixel of the words inside the moat.
             let canvas = frame(&game, &layout);
@@ -215,9 +220,14 @@ fn the_moat_never_covers_the_call_to_fly_again() {
 
 #[test]
 fn a_tap_on_the_words_flies_again() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let game = over_on_page(0);
-        let words = said_at(&game, &layout, "TAP TO FLY AGAIN").expect("shown");
+        let words = said_at(
+            &game,
+            &layout,
+            &crate::game::draw::retro8::cabinet::call_for("TAP TO FLY AGAIN", layout.cabinet),
+        )
+        .expect("shown");
         for pos in [
             center(words),
             (words.x, words.y),
@@ -233,13 +243,15 @@ fn a_tap_on_the_words_flies_again() {
 
 // A tap in the moat nudges (R10).
 
-/// The screen's call to start: on the title, or on the game over box.
-fn call(over: bool) -> &'static str {
-    if over {
+/// The screen's call to start: on the title, or on the game over box,
+/// in the layout's words (CLICK in the cabinet).
+fn call(over: bool, layout: &Layout) -> String {
+    let text = if over {
         "TAP TO FLY AGAIN"
     } else {
         "TAP OR PRESS SPACE"
-    }
+    };
+    crate::game::draw::retro8::cabinet::call_for(text, layout.cabinet).into_owned()
 }
 
 /// The colour the call to start is said in now, if it shows.
@@ -248,14 +260,14 @@ fn call_color(game: &Game, layout: &Layout, over: bool) -> Option<Rgb> {
     let log = draw::log::record(|| game.draw(&mut canvas, layout));
     log.said
         .iter()
-        .find(|l| l.text == call(over))
+        .find(|l| l.text == call(over, layout))
         .map(|l| l.color)
 }
 
 #[test]
 fn a_tap_in_the_moat_nudges() {
     for over in [false, true] {
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let mut game = chip_up(over);
             game.take_sounds();
             let target = game.heat_target_at(&layout);

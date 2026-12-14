@@ -12,7 +12,7 @@ use crate::game::hub::LOCKED_LINE;
 
 #[test]
 fn a_locked_heat_says_its_condition_once() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let game = locked();
         let log = logged(&game, &layout);
         let count = |text: &str| log.said.iter().filter(|s| s.text == text).count();
@@ -30,14 +30,17 @@ fn a_locked_heat_says_its_condition_once() {
 
 #[test]
 fn the_call_clears_the_canvas_foot() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let first = Game::new(false, 1, 0);
         let later = early();
         let mut nudged = early();
         press(&mut nudged, &layout, FINGER, center(layout.hangar.door));
         for (name, game) in [("first", first), ("later", later), ("nudged", nudged)] {
             let log = logged(&game, &layout);
-            let call = log.said.iter().find(|s| s.text.starts_with("TAP "));
+            let call = log
+                .said
+                .iter()
+                .find(|s| s.text.starts_with("TAP ") || s.text.starts_with("CLICK "));
             let call = call.unwrap_or_else(|| panic!("{name}: a call"));
             // Its outline, with a free row under it.
             let text = grown(call.rect, 1);
@@ -122,7 +125,7 @@ fn mid_light_up() -> Game {
 
 #[test]
 fn a_skipped_light_up_chimes_once() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         // A tap that starts nothing: every sign on, one chime.
         let mut game = mid_light_up();
         press(&mut game, &layout, FINGER, center(layout.hangar.door));
@@ -161,7 +164,7 @@ fn click(game: &mut Game, layout: &Layout, pos: (i32, i32)) {
 #[test]
 fn a_click_leaves_space_on_launch() {
     use crate::game::hangar::Station;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let bays = layout.hangar.bays;
         // A shut bay clicked, its caption read out, then Space.
         let mut game = early();
@@ -251,7 +254,7 @@ fn every_flier_that_fires_back_shows_its_core() {
 
 #[test]
 fn a_rail_tap_in_a_light_up_launches() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let band = layout.hangar.band;
         let corners = [
             center(layout.hangar.launch),

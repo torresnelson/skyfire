@@ -156,7 +156,7 @@ fn within(outer: Rect, inner: Rect) -> bool {
 #[test]
 fn text_colours_read_on_black() {
     let mut misses = Vec::new();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for (name, game) in screens() {
             let log = said(&game, &layout);
             for line in &log.said {
@@ -191,7 +191,7 @@ fn screen(name: &str) -> Game {
 #[test]
 fn the_tally_is_big() {
     let game = screen("tally");
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let rect = Game::tally_rect(layout.field_rect(), game.tally_rows().len());
         let log = said(&game, &layout);
         // (The salvage's TAKE ONE waits under the box.)
@@ -209,7 +209,7 @@ fn the_tally_is_big() {
 
 #[test]
 fn the_route_is_big() {
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         let mut route = screen("route");
         route.banners.live = None;
@@ -252,7 +252,7 @@ fn route_hints_fit_a_card() {
 fn the_game_over_is_big() {
     for name in ["over", "over-medals"] {
         let game = screen(name);
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let rect = game.summary_rect(layout.field_rect());
             let log = said(&game, &layout);
             let inside: Vec<&Said> = log.said.iter().filter(|l| within(rect, l.rect)).collect();
@@ -345,7 +345,7 @@ fn every_medal_hint_fits() {
 fn the_title_is_big_and_outlined() {
     for name in ["ready", "ready-legend"] {
         let game = screen(name);
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             // The hangar owns the whole canvas.
             let field = Rect::new(0, 0, layout.size.0, layout.size.1);
             let log = said(&game, &layout);
@@ -370,7 +370,7 @@ fn the_title_is_big_and_outlined() {
 fn decision_text_is_scale_two_on_every_screen() {
     let mut misses = Vec::new();
     let mut lines = 0;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for (name, game) in screens() {
             for line in said(&game, &layout).said {
                 lines += 1;
@@ -390,7 +390,7 @@ fn decision_text_is_scale_two_on_every_screen() {
 #[test]
 fn text_over_the_field_is_outlined() {
     let mut misses = Vec::new();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         for (name, game) in screens() {
             let log = said(&game, &layout);
@@ -430,7 +430,7 @@ fn no_frame_crosses_text() {
     let meet =
         |a: Rect, b: Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     let mut misses = Vec::new();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for (name, game) in screens() {
             let log = said(&game, &layout);
             for line in &log.said {
@@ -462,7 +462,7 @@ fn no_text_leaves_its_box() {
     // inside the field, or (the key help) on the canvas; the screens carry
     // a seven-digit score, a four-digit chain and the longest strings.
     let mut misses = Vec::new();
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let field = layout.field_rect();
         let canvas = Rect::new(0, 0, layout.size.0, layout.size.1);
         for (name, game) in screens() {
@@ -492,7 +492,7 @@ fn a_banner_on_the_route_covers_no_text() {
     // An item taken just before the map: its banner waits under the
     // map, never over its words.
     use sandbox_ui::pixel::paint::overlaps;
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         let mut route = screen("route");
         route.show(Item::Lance.info().name.to_string());
         route.steps += BANNER_GROW_STEPS;
@@ -516,7 +516,7 @@ fn a_banner_on_the_route_covers_no_text() {
 #[test]
 fn every_item_banner_reads_at_scale_two() {
     // Every item's name and flavour fit the banner's band big.
-    for layout in [landscape(), portrait()] {
+    for layout in [landscape(), portrait(), desktop()] {
         for item in Item::ALL.into_iter().chain(Item::SERVICES) {
             let mut game = playing();
             // At a calm, where a kept item's plate has both lines
@@ -547,7 +547,7 @@ fn the_meter_reads_past_ten() {
         game.field.start_stage(skyfire_core::RUN_STAGES * 6 + stage);
         let shown = game.field.shown_danger();
         assert_eq!(shown, game.field.difficulty() + 6);
-        for layout in [landscape(), portrait()] {
+        for layout in [landscape(), portrait(), desktop()] {
             let rect = layout
                 .stat_boxes
                 .iter()
@@ -593,4 +593,37 @@ fn the_sky_still_follows_the_table() {
     game.step(NOTHING);
     assert!(game.field.shown_danger() > game.field.difficulty());
     assert_eq!(game.sky.to, palette::mood(game.field.difficulty()));
+}
+
+#[test]
+fn cabinet_calls_keep_a_margin_in_their_box() {
+    // In the cabinet every call to act (CLICK ...) keeps `CALL_MARGIN`
+    // px each side of the innermost box round it (or of the canvas):
+    // none runs edge to edge.
+    use crate::game::draw::retro8::cabinet::CALL_MARGIN;
+    let layout = desktop();
+    let canvas = Rect::new(0, 0, layout.size.0, layout.size.1);
+    let mut calls = 0;
+    let mut misses = Vec::new();
+    for (name, game) in screens() {
+        let log = said(&game, &layout);
+        for line in log.said.iter().filter(|l| l.text.starts_with("CLICK")) {
+            calls += 1;
+            let (cx, cy) = center(line.rect);
+            let holder = log
+                .boxes
+                .iter()
+                .filter(|b| contains(**b, (cx, cy)))
+                .min_by_key(|b| b.w * b.h)
+                .copied()
+                .unwrap_or(canvas);
+            let left = line.rect.x - holder.x;
+            let right = holder.x + holder.w - (line.rect.x + line.rect.w);
+            if left.min(right) < CALL_MARGIN {
+                misses.push(format!("{name}: {} {left} | {right}", line.text));
+            }
+        }
+    }
+    assert!(calls > 3, "{calls} calls seen");
+    assert!(misses.is_empty(), "{misses:#?}");
 }
