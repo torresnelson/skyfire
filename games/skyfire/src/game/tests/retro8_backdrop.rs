@@ -615,3 +615,41 @@ fn retro8_deck_strip() {
         shots.save(&format!("retro8-strip-deck-{name}"), &strip);
     }
 }
+
+#[test]
+fn the_deck_shadow_scrolls_with_the_deck() {
+    // Principle 4: the hull's shadow checker is counted from its tile,
+    // so a deck scrolled a pixel down draws the same shadow a pixel
+    // down. A screen-fixed checker flipped 899 of 940 black px here;
+    // counted from the tile, 106 (what does not scroll with the deck,
+    // such as the ship and its shadow).
+    let layout = landscape();
+    let mut game = over_hull(1);
+    game.field.enemies.clear();
+    game.field.bullets.clear();
+    let shot = |game: &Game| {
+        let mut canvas = Canvas::new(layout.size.0, layout.size.1);
+        crate::game::draw::retro8::forced(crate::game::Look::Retro8, || {
+            game.draw(&mut canvas, &layout)
+        });
+        canvas
+    };
+    game.field.scroll = game.field.scroll.floor();
+    let before = shot(&game);
+    game.field.scroll += 1.0;
+    let after = shot(&game);
+    let area = layout.field_rect();
+    let (mut black, mut flipped) = (0, 0);
+    for y in area.y + 1..area.y + area.h - 1 {
+        for x in area.x..area.x + area.w {
+            if before.get(x, y) == Some(master::BLACK) {
+                black += 1;
+                if after.get(x, y + 1) != Some(master::BLACK) {
+                    flipped += 1;
+                }
+            }
+        }
+    }
+    assert!(black > 200, "{black}");
+    assert!(flipped * 5 < black, "{flipped} of {black} black px flipped");
+}

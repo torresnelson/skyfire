@@ -18,7 +18,7 @@ use sandbox_ui::pixel::Layers;
 use sandbox_ui::pixel::cvd::deutan;
 use sandbox_ui::pixel::measure::{GRAPHICS, stands_out};
 use sandbox_ui::pixel::palette::{
-    BLACK, BROWN, CREAM, DIM, GOLD, INDIGO, LAVENDER, MAGENTA, ORCHID, contrast,
+    BLACK, BROWN, CREAM, DIM, GOLD, INDIGO, LAVENDER, MAGENTA, ORCHID, WHITE, contrast,
 };
 use skyfire_core::{Elite, Enemy, Pickup, Theme};
 
@@ -542,4 +542,45 @@ fn retro8_cast_sheets() {
         y += h * 4 + 8;
     }
     shots.save("retro8-sheet-cast-strips", &canvas);
+}
+
+#[test]
+fn the_ship_stands_apart_from_every_hazard_in_greyscale() {
+    // Principle 3 (value first): the ship's SILVER plate at least
+    // `GREY_APART` (1.5:1) from each hazard in plain greyscale, where
+    // hue does not help (`cvd::check_grey_pairs`). The sweeper's LEAF
+    // mid was 1.03:1 and the waller's GREEN 1.41:1.
+    let pairs = pal8::cast::grey_pairs();
+    for name in ["dart", "sweeper", "waller", "pellet core", "mine"] {
+        assert!(pairs.iter().any(|p| p.2 == name), "{name} not declared");
+    }
+    let misses = sandbox_ui::pixel::cvd::check_grey_pairs(&pairs);
+    assert!(misses.is_empty(), "{misses:#?}");
+}
+
+#[test]
+fn a_hit_flashes_white_then_a_step_lighter() {
+    // The first `WHITE_FLASH_STEPS` of a hit flash draw the enemy as a
+    // white silhouette in its keyline; the rest a step lighter, never
+    // all white.
+    use crate::game::draw::retro8::cast::WHITE_FLASH_STEPS;
+    use skyfire_core::FLASH_STEPS;
+    const { assert!(WHITE_FLASH_STEPS < FLASH_STEPS) };
+    for kind in [Kind::Dart, Kind::Sweeper, Kind::Gunship, Kind::Layer] {
+        let (plain, _, layout) = alone(kind, 0, |_| {});
+        for flash in 1..=FLASH_STEPS {
+            let (lit, enemy, _) = alone(kind, 0, |e| e.flash = flash);
+            let rect = enemy.rect();
+            let (x0, y0) = layout.to_canvas((rect.x, rect.y));
+            let changed: Vec<Rgb> = (y0..y0 + rect.h as i32)
+                .flat_map(|y| (x0..x0 + rect.w as i32).map(move |x| (x, y)))
+                .filter(|&(x, y)| lit.get(x, y) != plain.get(x, y))
+                .filter_map(|(x, y)| lit.get(x, y))
+                .collect();
+            assert!(changed.len() > 20, "{kind:?} at {flash}: {}", changed.len());
+            let white = changed.iter().all(|&c| c == WHITE);
+            let expected = flash + WHITE_FLASH_STEPS > FLASH_STEPS;
+            assert_eq!(white, expected, "{kind:?} at flash {flash}");
+        }
+    }
 }

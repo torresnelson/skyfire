@@ -48,7 +48,7 @@ pub fn draw_enemy(game: &Game, canvas: &mut Canvas, layout: &Layout, enemy: &Ene
         None => (art::enemy(enemy.kind), beat),
     };
     let actor = entry.layers(frame);
-    let flashed = enemy.flash > 0 && !sparked;
+    let flash = if sparked { 0 } else { enemy.flash };
     let marked = enemy.carries.is_some();
     if enemy.elite.is_some() {
         // An elite stands out with a silver rim outside its keyline.
@@ -59,7 +59,7 @@ pub fn draw_enemy(game: &Game, canvas: &mut Canvas, layout: &Layout, enemy: &Ene
                 .outline(canvas, p, pal::ELITE_RIM, Look8::PLAIN, 2, area);
         }
     }
-    let swap = marks(flashed, marked);
+    let swap = marks(flash, marked);
     actor.draw_swapped(canvas, at, Look8::PLAIN, Some(master::BLACK), &swap, area);
     if plated {
         plate_rim(canvas, actor, at, area);
@@ -111,11 +111,22 @@ pub fn draw_enemy(game: &Game, canvas: &mut Canvas, layout: &Layout, enemy: &Ene
     }
 }
 
-/// How an enemy's layers are painted: every layer a step lighter in a
-/// hit flash, else the body (first layer) gold on a carrier.
-fn marks(flashed: bool, marked: bool) -> impl Fn(usize, Palette) -> Palette {
+/// The steps a hit flash shows an enemy as a white silhouette, at its
+/// start (of `FLASH_STEPS`, 4): every layer WHITE inside the black
+/// keyline, the strong hit read the era used. The steps after are a
+/// step lighter (`master::flash`), which barely lifts a dark body
+/// (MAROON, SLATE, FOREST) on its own.
+pub const WHITE_FLASH_STEPS: u32 = 2;
+
+/// How an enemy's layers are painted `flash` steps from the end of a
+/// hit flash (0: none): white for the first [`WHITE_FLASH_STEPS`], then
+/// every layer a step lighter; else the body (first layer) gold on a
+/// carrier.
+fn marks(flash: u32, marked: bool) -> impl Fn(usize, Palette) -> Palette {
+    let white = flash + WHITE_FLASH_STEPS > skyfire_core::FLASH_STEPS;
     move |layer, palette| match () {
-        _ if flashed => master::flash(palette),
+        _ if flash > 0 && white => [master::WHITE; 3],
+        _ if flash > 0 => master::flash(palette),
         _ if marked && layer == 0 => pal::MARKED,
         _ => palette,
     }
@@ -194,7 +205,7 @@ pub fn draw_cradle(canvas: &mut Canvas, quality: u8, (x, y): (i32, i32), area: R
 /// idle beat at `steps`, its top-left at `at` (`draw_drops_legend`).
 pub fn draw_marked_dart(canvas: &mut Canvas, at: (i32, i32), steps: u64, area: Rect) {
     let actor = art::enemy(skyfire_core::Kind::Dart).layers(idle(steps, 0.0));
-    actor.draw_swapped(canvas, at, Look8::PLAIN, None, marks(false, true), area);
+    actor.draw_swapped(canvas, at, Look8::PLAIN, None, marks(0, true), area);
 }
 
 /// The dock's exit beacon on `frame`, its top-left at `at`.

@@ -17,16 +17,22 @@ use sandbox_ui::pixel::Palette;
 use sandbox_ui::pixel::palette::*;
 use skyfire_core::{Elite, Family, Kind, Pickup};
 
-/// A dart's crimson body; under deuteranopia its RED mid turns dark
-/// while the sweeper's LEAF turns light, so the two stay apart by value
-/// as well as by shape.
+/// A dart's crimson body; under deuteranopia its RED mid turns a dark
+/// blue grey while the sweeper's MINT turns light, so the two stay
+/// apart by value as well as by shape.
 pub const DART: Palette = [MAROON, RED, SALMON];
 /// The dart's engine flame (gold, white hot) and black canopy.
 pub const DART_LIT: Palette = [BLACK, GOLD, WHITE];
-/// A sweeper's toxic-green saucer.
-pub const SWEEPER: Palette = [FOREST, LEAF, LIME];
-/// The sweeper's glass dome (teal, a mint glint).
-pub const SWEEPER_DOME: Palette = [SLATE, TEAL, MINT];
+/// A sweeper's pale toxic saucer: a MINT mid, lighter than the ship's
+/// SILVER by 1.58:1 in plain greyscale (a LEAF mid was 1.03:1). Three
+/// rules pin it: apart from the ship in grey, 3:1 on every sky and deck
+/// tone, and apart from the dart under deuteranopia. No darker master
+/// colour meets all three (FOREST is 2.84:1 on MIDNIGHT; TEAL is 39 in
+/// hue from the dart under deuteranopia, under 40). A TEAL shade, a
+/// WHITE glint.
+pub const SWEEPER: Palette = [TEAL, MINT, WHITE];
+/// The sweeper's toxic-green glass dome.
+pub const SWEEPER_DOME: Palette = [FOREST, LEAF, LIME];
 /// A hunter's teal head and fangs (off the bullets' magenta, round
 /// sixteen's reserve).
 pub const HUNTER: Palette = [SLATE, TEAL, MINT];
@@ -56,8 +62,10 @@ pub const STACKER_LIGHTS: Palette = [BLACK, SCARLET, GOLD];
 /// The lights of a stacker leading its stack: scarlet, gold, white
 /// hot.
 pub const STACKER_LEAD: Palette = [SCARLET, GOLD, WHITE];
-/// A waller's moss-green beam and pylons.
-pub const WALLER: Palette = [FOREST, GREEN, LIME];
+/// A waller's beam and pylons: a TEAL mid, 2.27:1 from the ship's
+/// SILVER in greyscale (a GREEN mid was 1.41:1) and 3:1 on every
+/// ground, a SLATE shade and a LIME light.
+pub const WALLER: Palette = [SLATE, TEAL, LIME];
 /// The waller's emitters: black bores, silver, a gold charge.
 pub const WALLER_GUNS: Palette = [BLACK, SILVER, GOLD];
 /// An enemy carrying a pod: its body (first layer) gold.
@@ -144,4 +152,36 @@ pub const fn elite(elite: Elite) -> Palette {
         Elite::Shielded => [NAVY, SKY, WHITE],
         Elite::Gunner => [MAROON, RED, SALMON],
     }
+}
+
+/// The pairs the player must tell apart at a glance, in plain greyscale
+/// (`cvd::check_grey_pairs`, at least `GREY_APART` 1.5:1): the ship's
+/// SILVER plate against each enemy's body mid (what it shows most),
+/// and against an enemy pellet's rim and core, the mine's body. The
+/// pellet's ORCHID body (1.22:1) is left out: the pellet is read by its
+/// white core and its black keyline (rules B2 and B3). A carrier's gold
+/// body ([`MARKED`], 1.07:1) is left out too, for now: it is a known
+/// gap (`plans/claude/2026-12-13-pc-look-plan.md`), read by its shape.
+pub fn grey_pairs() -> Vec<(&'static str, Rgb, &'static str, Rgb)> {
+    use super::field::{HULL, MINE, PELLET};
+    let ship = HULL[1];
+    let kinds = [
+        ("dart", Kind::Dart),
+        ("sweeper", Kind::Sweeper),
+        ("hunter", Kind::Hunter),
+        ("gunship", Kind::Gunship),
+        ("turret", Kind::Turret),
+        ("freighter", Kind::Freighter),
+        ("layer", Kind::Layer),
+        ("stacker", Kind::Stacker),
+        ("waller", Kind::Waller),
+    ];
+    let mut pairs: Vec<_> = kinds
+        .into_iter()
+        .map(|(name, kind)| ("ship", ship, name, enemy(kind)[1]))
+        .collect();
+    pairs.push(("ship", ship, "pellet rim", PELLET[0]));
+    pairs.push(("ship", ship, "pellet core", PELLET[2]));
+    pairs.push(("ship", ship, "mine", MINE[1]));
+    pairs
 }

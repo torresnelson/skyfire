@@ -527,9 +527,9 @@ fn the_shield_rings_the_ship_without_touching_it() {
 }
 
 #[test]
-fn the_shadow_is_a_checker_fixed_to_the_field() {
+fn the_shadow_is_a_checker_that_rides_with_the_ship() {
     // No blend: black on every other px, down and right of the ship,
-    // and the pattern does not crawl as the ship moves.
+    // and the pattern moves with the ship, never crawling over it.
     let tone = pal8::scene::tiles(Theme::Outpost).hull[1];
     let shadowed = |x: i32| {
         let area = Rect::new(0, 0, 48, 48);
@@ -551,6 +551,7 @@ fn the_shadow_is_a_checker_fixed_to_the_field() {
             .filter(|&(x, y)| y >= 16 + SHIP_SHADOW.1 && x >= 8)
             .collect::<Vec<_>>()
     };
+    let mut parities = Vec::new();
     for x in [16, 17] {
         let blacks = shadowed(x);
         assert!(blacks.len() > 20, "{}", blacks.len());
@@ -559,8 +560,12 @@ fn the_shadow_is_a_checker_fixed_to_the_field() {
         assert!(!low.is_empty());
         let parity = (low[0].0 + low[0].1).rem_euclid(2);
         assert!(low.iter().all(|p| (p.0 + p.1).rem_euclid(2) == parity));
-        assert_eq!(parity, 0, "fixed to the field's grid");
+        parities.push(parity);
     }
+    // Principle 4 (world-locked dither): the checker is counted from
+    // the shadow's corner, so a ship a pixel over moves the pattern with
+    // it. Fixed to the field's grid, it crawled over the shadow.
+    assert_ne!(parities[0], parities[1], "the checker rides with the ship");
 }
 
 #[test]
@@ -701,4 +706,44 @@ fn retro8_field_strips() {
         }
     }
     shots.save("retro8-strip-field", &canvas);
+}
+
+#[test]
+fn the_lance_is_dark_with_one_hot_line() {
+    // The LANCE beam must not outshine the threats: a NAVY body with
+    // half-checker edges, a SKY core a quarter of its width and a 1 px
+    // white line; its checker rides with the beam.
+    use crate::game::draw::retro8::field::{LANCE_EDGE, draw_lance, lance_core};
+    use crate::palette::LANCE;
+    let (w, h) = (12, 30);
+    let draw = |x: i32, wide: bool| {
+        let area = Rect::new(0, 0, 40, 40);
+        let mut canvas = Canvas::new(40, 40);
+        canvas.fill_rect(area, BLACK);
+        draw_lance(&mut canvas, Rect::new(x, 4, w, h), wide, area);
+        assert_eq!(canvas.blended(), 0);
+        canvas
+    };
+    for wide in [true, false] {
+        let canvas = draw(10, wide);
+        for y in 4..4 + h {
+            let row: Vec<Rgb> = (10..10 + w).map(|x| canvas.get(x, y).unwrap()).collect();
+            let bright = row.iter().filter(|&&c| c == LANCE[1] || c == LANCE[2]);
+            assert_eq!(bright.count() as i32, lance_core(w, wide));
+            assert_eq!(row.iter().filter(|&&c| c == LANCE[2]).count(), 1);
+            let allowed = [BLACK, LANCE[0], LANCE[1], LANCE[2]];
+            assert!(row.iter().all(|c| allowed.contains(c)));
+        }
+        assert!(lance_core(w, wide) * 3 <= w, "bright on at most a third");
+        for x in (10..10 + LANCE_EDGE).chain(10 + w - LANCE_EDGE..10 + w) {
+            let navy = (4..4 + h).filter(|&y| canvas.get(x, y) == Some(LANCE[0]));
+            assert_eq!(navy.count() as i32, h / 2, "column {x} is a half checker");
+        }
+    }
+    let (a, b) = (draw(10, true), draw(11, true));
+    for y in 4..4 + h {
+        for dx in 0..w {
+            assert_eq!(a.get(10 + dx, y), b.get(11 + dx, y), "rides with the beam");
+        }
+    }
 }
