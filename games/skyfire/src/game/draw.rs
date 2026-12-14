@@ -1947,8 +1947,12 @@ impl Game {
                 (3, w - 6, palette::LANCE[1]),
                 (w / 2 - 1, 2, palette::LANCE[2]),
             ];
-            for (dx, width, color) in parts {
-                fill(canvas, Rect::new(x + dx, top, width, height), area, color);
+            if retro8::on(canvas) {
+                retro8::field::draw_lance(canvas, Rect::new(x, top, w, height), wide, area);
+            } else {
+                for (dx, width, color) in parts {
+                    fill(canvas, Rect::new(x + dx, top, width, height), area, color);
+                }
             }
         }
         if let Some((x, y, steps)) = field.pulse {

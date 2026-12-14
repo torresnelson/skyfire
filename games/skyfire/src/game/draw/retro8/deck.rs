@@ -15,7 +15,8 @@ use super::backdrop::{Gloom, gloom};
 use super::*;
 use crate::palette::retro8::scene::{LIGHT_HOLD, tiles_lit};
 use crate::sprites::retro8::scene::{tile_art, tile_palette};
-use sandbox_ui::pixel::{Dither, Palette, Sprite, dither};
+use sandbox_ui::pixel::paint::dither_at;
+use sandbox_ui::pixel::{Dither, Palette, Sprite};
 
 /// The hull's shadow falls this far right and down (px).
 pub const SHADOW: (i32, i32) = (3, 5);
@@ -59,7 +60,8 @@ pub fn draw_station(game: &Game, canvas: &mut Canvas, layout: &Layout) {
         row <= last && (0..columns).contains(&column) && field.tile_at(column, row).is_hull()
     };
     // The shadow first, only where it falls on space: the strip right
-    // of a hull tile, the strip under it and the corner between.
+    // of a hull tile, the strip under it and the corner between, its
+    // checker counted from the tile so it scrolls with the deck.
     let (dx, dy) = SHADOW;
     for row in first..=last {
         for column in 0..columns {
@@ -73,7 +75,7 @@ pub fn draw_station(game: &Game, canvas: &mut Canvas, layout: &Layout) {
                 (!hull(column + 1, row - 1)).then(|| Rect::new(x + size, y + size, dx, dy)),
             ];
             for strip in strips.into_iter().flatten() {
-                dither(canvas, strip, Dither::Half, master::BLACK, area);
+                dither_at(canvas, strip, Dither::Half, master::BLACK, (x, y), area);
             }
         }
     }

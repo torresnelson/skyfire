@@ -91,8 +91,9 @@ fn plumes(
     }
 }
 
-/// `actor`'s silhouette as a black checker at `at`, fixed to the field
-/// (the shadow without a blend).
+/// `actor`'s silhouette as a black checker at `at`, counted from `at`
+/// so the pattern moves with the actor and never crawls over it (the
+/// shadow without a blend; principle 4, world-locked dither).
 fn shadow(canvas: &mut Canvas, actor: &Layers<'_>, at: (i32, i32), area: Rect) {
     for layer in actor.layers {
         for (row, line) in layer.sprite.rows.iter().enumerate() {
@@ -110,7 +111,14 @@ fn shadow(canvas: &mut Canvas, actor: &Layers<'_>, at: (i32, i32), area: Rect) {
                 }
                 let left = at.0 + layer.at.0 + start as i32;
                 let run = Rect::new(left, y, (x - start) as i32, 1);
-                dither(canvas, run, Dither::Half, pal::SHADOW, area);
+                sandbox_ui::pixel::paint::dither_at(
+                    canvas,
+                    run,
+                    Dither::Half,
+                    pal::SHADOW,
+                    at,
+                    area,
+                );
             }
         }
     }
@@ -274,4 +282,52 @@ pub fn fighter(
             Sprite::new(rows).draw_as(canvas, at, &pal::FLAME, look, area);
         }
     }
+}
+
+/// The LANCE beam's dithered edge, each side (px).
+pub const LANCE_EDGE: i32 = 2;
+
+/// The LANCE active's beam filling `beam`, in the retro look: a dark
+/// beam with one thin hot line, so the brightest pixels on the field
+/// stay the enemy pellets' cores (threats brightest, the spec's
+/// hierarchy). A NAVY body, its outer [`LANCE_EDGE`] columns a half
+/// checker counted from the beam's own corner (it rides with the
+/// beam), a SKY core a quarter of its width (a column narrower on the
+/// `wide` throb's other beat) and a 1 px WHITE line down the middle.
+/// Its width is the beam's: the art never changes what it hits.
+pub fn draw_lance(canvas: &mut Canvas, beam: Rect, wide: bool, area: Rect) {
+    use crate::palette::LANCE;
+    let Rect { x, y, w, h } = beam;
+    let edge = LANCE_EDGE.min(w / 4);
+    fill(
+        canvas,
+        Rect::new(x + edge, y, w - 2 * edge, h),
+        area,
+        LANCE[0],
+    );
+    for side in [x, x + w - edge] {
+        sandbox_ui::pixel::paint::dither_at(
+            canvas,
+            Rect::new(side, y, edge, h),
+            Dither::Half,
+            LANCE[0],
+            (x, y),
+            area,
+        );
+    }
+    let core = lance_core(w, wide);
+    fill(
+        canvas,
+        Rect::new(x + (w - core) / 2, y, core, h),
+        area,
+        LANCE[1],
+    );
+    fill(canvas, Rect::new(x + w / 2, y, 1, h), area, LANCE[2]);
+}
+
+/// The LANCE's SKY core width for a beam `w` px wide: a quarter of it
+/// (at least 2), a column narrower on the throb's other beat.
+pub fn lance_core(w: i32, wide: bool) -> i32 {
+    let core = (w / 4).max(2);
+    if wide { core } else { core - 1 }
 }

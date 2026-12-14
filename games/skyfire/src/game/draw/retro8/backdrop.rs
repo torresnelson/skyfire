@@ -19,6 +19,7 @@ use super::*;
 use crate::backdrop::{HAZE_W, LAYERS, NEBULA_EVERY, NEBULA_SPEED, PLANET_R, SKY_FADE, STARS};
 use crate::palette::retro8::scene::{BAND_TOPS, SKIES, Sky, planet};
 use crate::sprites::retro8::scene::planet_art;
+use sandbox_ui::pixel::paint::dither_at;
 use sandbox_ui::pixel::{Dither, Layer, Sprite, Starfield, dither};
 use skyfire_core::{BOSS_Y, HEIGHT as FIELD_H, WIDTH as FIELD_W};
 
@@ -30,6 +31,8 @@ pub const SEAM_ROWS: i32 = 6;
 pub const NEBULA_HALF: i32 = 26;
 /// Its longest row's half length (px).
 pub const NEBULA_REACH: f32 = 150.0;
+/// Where the lean's wave starts at the nebula's middle row (radians).
+pub const NEBULA_PHASE: f32 = 1.3;
 
 /// How dark the field is under a boss: not at all, half way (a half
 /// dither of the dark sky over the sky: the boss coming down or
@@ -209,17 +212,21 @@ fn haze(canvas: &mut Canvas, area: Rect, sky: Sky, blend: bool) {
 
 /// A faint nebula: a leaning lens of the sky's edge colour, its middle
 /// rows in the core colour, both thinning outward through the dither
-/// levels, and tapering at each end of each row.
+/// levels, and tapering at each end of each row. It drifts as one
+/// cloud: its lean is taken from its own rows and its dither counted
+/// from its middle row, so neither crawls as it scrolls.
 fn nebula(canvas: &mut Canvas, area: Rect, travel: f32, sky: Sky, blend: bool) {
     let along = travel * NEBULA_SPEED + 400.0;
     let centre = along.rem_euclid(NEBULA_EVERY) as i32 - 40;
+    let anchor = (area.x, area.y + centre);
     for dy in -NEBULA_HALF..=NEBULA_HALF {
         let y = centre + dy;
         if !(0..FIELD_H as i32).contains(&y) {
             continue;
         }
-        // The lens leans along a slow wave, at most a pixel a row.
-        let lean = ((y as f32 * 0.04).sin() * 24.0) as i32;
+        // The lens leans along a slow wave of its own rows, at most a
+        // pixel a row.
+        let lean = (((dy as f32 * 0.04) + NEBULA_PHASE).sin() * 24.0) as i32;
         let mid = FIELD_W as i32 / 2 - 10 + lean;
         let t = dy as f32 / (NEBULA_HALF + 1) as f32;
         let reach = (NEBULA_REACH * (1.0 - t * t).sqrt()) as i32;
@@ -228,7 +235,7 @@ fn nebula(canvas: &mut Canvas, area: Rect, travel: f32, sky: Sky, blend: bool) {
             let level = if blend { Some(Dither::Quarter) } else { level };
             match level {
                 None => fill(canvas, rect, area, color),
-                Some(level) => dither(canvas, rect, level, color, area),
+                Some(level) => dither_at(canvas, rect, level, color, anchor, area),
             }
         };
         let (edge, core) = rows_at(dy);
