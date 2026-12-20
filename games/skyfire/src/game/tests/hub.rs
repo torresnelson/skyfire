@@ -991,10 +991,7 @@ fn daily_flies_the_days_route_and_keeps_its_own_best() {
     assert_eq!(game.phase, Phase::Playing);
     assert!(game.daily_run && !game.rookie_run);
     assert_eq!(game.field.heat, 0);
-    assert_eq!(
-        game.field.map,
-        rules::daily_route(game_day, game.field.unlocks)
-    );
+    assert_eq!(game.field.map, rules::daily_route(game_day));
     assert_eq!(game.daily.tries, 1);
     let runs = game.progress.runs;
     // Score, then lose: the day's best only.
@@ -1021,10 +1018,7 @@ fn daily_flies_the_days_route_and_keeps_its_own_best() {
     let (_, again) = game.over_plates(&layout).unwrap();
     press(&mut game, &layout, FINGER, center(again));
     assert!(game.daily_run);
-    assert_eq!(
-        game.field.map,
-        rules::daily_route(game_day, game.field.unlocks)
-    );
+    assert_eq!(game.field.map, rules::daily_route(game_day));
     assert_eq!((game.daily.tries, game.best), (2, 5_000));
     game.field.leg = Leg::Boss;
     game.field.lives = 1;
@@ -1048,6 +1042,49 @@ fn daily_flies_the_days_route_and_keeps_its_own_best() {
     assert_eq!(back.daily_today().best, 5_000);
     back.clock_ms += rules::DAY_MS;
     assert_eq!(back.daily_today().best, 0);
+}
+
+#[test]
+fn daily_is_the_same_route_for_every_pilot() {
+    // A pilot with few docks open flies the route a veteran flies.
+    let mut rookie = Game::new(false, 1, 0);
+    rookie.clock_ms = 20_794 * rules::DAY_MS;
+    assert_ne!(rookie.progress.unlocks(), skyfire_core::Unlocks::ALL);
+    rookie.fly_daily();
+    let mut veteran = veteran_pilot();
+    veteran.clock_ms = rookie.clock_ms;
+    veteran.fly_daily();
+    assert_eq!(rookie.field.unlocks, skyfire_core::Unlocks::ALL);
+    assert_eq!(rookie.field.map, veteran.field.map);
+    assert_eq!(rookie.field.map, rules::daily_route(rookie.today()));
+}
+
+#[test]
+fn a_daily_clear_opens_no_heat_above_the_one_flown() {
+    // HEAT 2 picked on the menu; DAILY flies at heat 0, so its win
+    // opens at most HEAT 1 (open already), never HEAT 3.
+    let mut game = veteran_pilot();
+    game.progress.heat = 2;
+    game.pick_heat(2);
+    assert_eq!(game.heat, 2);
+    game.fly_daily();
+    assert_eq!(game.field.heat, 0);
+    game.field.stage = RUN_STAGES;
+    game.field.node = Node::Boss;
+    game.field.leg = Leg::Salvage;
+    game.field.pedestals.clear();
+    for _ in 0..2_000 {
+        if game.field.leg == Leg::Gate {
+            break;
+        }
+        game.step(NOTHING);
+    }
+    assert_eq!(game.field.leg, Leg::Gate);
+    game.step(NOTHING);
+    assert_eq!(game.field.zone(), skyfire_core::FIRST_LIGHT);
+    assert_eq!(game.progress.heat, 2, "no HEAT 3 from a heat 0 run");
+    assert!(!game.waiting().contains(&"HEAT 3 OPEN"));
+    assert_ne!(game.banner(), Some("HEAT 3 OPEN"));
 }
 
 #[test]

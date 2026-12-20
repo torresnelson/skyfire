@@ -450,12 +450,13 @@ pub fn daily_seed(day: u64) -> u64 {
     skyfire_core::run_seed(z ^ (z >> 31))
 }
 
-/// What the seed alone fixes of a DAILY run with `unlocks` open: its
-/// route (the two cards before each of sectors 2 to 7, and the final's
-/// boss kind). The waves of each sector come from the seed and the
-/// node picked; the loot and the ship's luck depend on play.
-pub fn daily_route(day: u64, unlocks: skyfire_core::Unlocks) -> skyfire_core::Map {
-    skyfire_core::Map::with(daily_seed(day), 1, unlocks)
+/// What the seed alone fixes of day `day`'s DAILY run: its route (the
+/// two cards before each of sectors 2 to 7, and the final's boss kind),
+/// with every dock open, so it is the same for every pilot. The waves
+/// of each sector come from the seed and the node picked; the loot and
+/// the ship's luck depend on play.
+pub fn daily_route(day: u64) -> skyfire_core::Map {
+    skyfire_core::Map::with(daily_seed(day), 1, skyfire_core::Unlocks::ALL)
 }
 
 /// DAILY's record of one day.
@@ -525,10 +526,9 @@ mod tests {
         assert_eq!(daily_seed(day), daily_seed(day_of(evening + 3_600_000)));
         assert_ne!(daily_seed(day), daily_seed(day + 1));
         assert_ne!(daily_seed(day), day);
-        let open = skyfire_core::Unlocks::ALL;
-        assert_eq!(daily_route(day, open), daily_route(day, open));
+        assert_eq!(daily_route(day), daily_route(day));
         let week: std::collections::HashSet<_> =
-            (day..day + 7).map(|d| daily_route(d, open).nodes).collect();
+            (day..day + 7).map(|d| daily_route(d).nodes).collect();
         assert!(week.len() >= 6, "a week of routes: {}", week.len());
         // The record round-trips on its day and is dropped the next.
         let record = Daily {

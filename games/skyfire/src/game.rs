@@ -1478,10 +1478,11 @@ impl Game {
     /// A field for the next run, at the mode picked.
     fn new_field(&self) -> Field {
         if self.daily_run {
-            // The day's seed, NORMAL pace, heat 0, the docks open.
+            // The day's seed, NORMAL pace, heat 0, every dock open (as
+            // a code's), so the route is the same for every pilot.
             let setup = Setup {
+                unlocks: skyfire_core::Unlocks::ALL,
                 heat: 0,
-                ..self.setup()
             };
             // DAILY banks itself at FIRST LIGHT.
             let mut field = Field::with(hangar::daily_seed(self.daily.day), setup);
@@ -1789,8 +1790,9 @@ impl Game {
                 }
                 if first && self.ladder_run() {
                     self.progress.wins = self.progress.wins.saturating_add(1);
-                    // A win at a heat opens the next.
-                    let next = (self.heat + 1).min(HEAT_LEVELS);
+                    // A win at a heat opens the next: the heat flown,
+                    // not the one picked (DAILY flies at heat 0).
+                    let next = (self.field.heat + 1).min(HEAT_LEVELS);
                     if next > self.progress.heat {
                         self.progress.heat = next;
                         self.show(format!("HEAT {next} OPEN"));
