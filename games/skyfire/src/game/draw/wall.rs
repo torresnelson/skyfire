@@ -1714,11 +1714,7 @@ impl Game {
         y += if wide { 26 } else { 18 };
         label(canvas, "ROUTE", (content.x + 4, y), DIM, small);
         y += if wide { 18 } else { 12 };
-        let next = Progress {
-            runs: self.progress.runs.saturating_add(1),
-            ..self.progress
-        };
-        let route = rules::daily_route(self.today(), next.unlocks());
+        let route = rules::daily_route(self.today());
         let pitch = if wide { 40 } else { 28 };
         let columns: Vec<Vec<Node>> = route
             .nodes
@@ -1735,7 +1731,10 @@ impl Game {
                 canvas.fill_rect(Rect::new(x + 18, y + 18, pitch - 20, 1), master::NIGHT);
             }
         }
-        y += 50;
+        // Below the tallest column (three lanes when every dock is open),
+        // so no icon covers BEST TODAY.
+        let rows = columns.iter().map(Vec::len).max().unwrap_or(1).max(2) as i32;
+        y += rows * 20 + 10;
         let today = self.daily_today();
         let row = |canvas: &mut Canvas, name: &str, value: String, y: i32, colour: Rgb| {
             label(canvas, name, (content.x + 4, y), DIM, 2);
